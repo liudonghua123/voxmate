@@ -146,6 +146,7 @@ and `docker-compose.yml`. Important ones:
 | `VOXMATE_LLM_*` | — | OpenAI-compatible chat endpoint |
 | `VOXMATE_ASR_URL` / `VOXMATE_TTS_URL` | — | speech pipeline hooks |
 | `VOXMATE_WEB_DIR` | `web` | serve the built console (single-binary mode) |
+| `VOXMATE_ACTIVATION_HMAC_KEY` | — | optional strict verification of upstream v2 serial-number activation proofs |
 
 ## Documentation
 
@@ -153,8 +154,8 @@ and `docker-compose.yml`. Important ones:
 - [API & MCP reference](docs/api.md)
 - [Device protocol](docs/protocol.md)
 - [ESP32 client guide](docs/esp32-client.md)
-- [xiaozhi-esp32 firmware configuration analysis](docs/esp32-firmware-config.md)
 - [Firmware simulator guide](docs/simulator.md)
+- [Upstream ESP32 firmware configuration analysis](docs/esp32-firmware-config.md)
 
 ## Console
 

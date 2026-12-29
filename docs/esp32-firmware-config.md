@@ -142,13 +142,13 @@ I2S simplex/duplex 引脚、`BUILTIN_LED_GPIO`、`BOOT_BUTTON_GPIO`、`DISPLAY_S
 | `websocket.token` → Bearer | `VOXMATE_DEVICE_TOKEN`，WS 校验 Authorization | ✅ |
 | `server_time` | `timestamp` + `timezone_offset` | ✅ |
 | 激活 v1（6 位码 / challenge / 202→200） | `ensureActivationCode` + `BindByCode` 事务 | ✅ |
-| `firmware` 版本比较 + `force` | `ota.firmwareFor` + `versionNewer`，按 `tenant_id + board` 选 | ✅（粒度偏粗） |
-| OTA 请求 v2 全字段 | `otaRequest` 仅解析 version/language/mac/uuid/application/board | ⚠️ 未利用 chip/flash/partition/features |
-| 身份头 `User-Agent`/`Accept-Language`/`Activation-Version`/`Serial-Number` | 只强制 `Device-Id` + `Client-Id`；v2 激活未实现 | ⚠️ 建议补齐 |
-| `protocol.features`（尤其 `mcp_20260728`） | hello 的 `Features` 字段存在但未填能力位 | ⚠️ 新固件可能回落 legacy initialize |
+| `firmware` 版本比较 + `force` | `ota.firmwareFor` 取最新兼容记录，`versionNewer` 点分整数比较，`force` 回写 `firmware.force: 1` | ✅ |
+| OTA 请求 v2 全字段 | `otaRequest` 解析 `chip_model_name`/`flash_size`/`partition_table`/`ota.label`/`board.*`/`application.*`/`protocol.features`，并落库到 `Device` | ✅ |
+| 身份头 `User-Agent`/`Accept-Language`/`Activation-Version`/`Serial-Number` | 全部记录；`User-Agent` 作 `board.type`/`version` 兜底；v2 激活证明已实现（见 §8） | ✅ |
+| `protocol.features`（尤其 `mcp_20260728`） | hello 回复声明 `{"mcp":true,"mcp_20260728":true}`；现代设备走 `server/discover` → 带 `_meta` 的 `tools/list`，`-32601` 回落 | ✅ |
 | `mqtt` + UDP 加密音频 | 未实现 | ⚠️ 架构文档已列为后续扩展 |
 | `RECEIVE_CUSTOM_MESSAGE` | 服务端 custom 推送已实现 | ✅ 需固件侧开启 |
-| 板级 `config.json` 矩阵 | 控制台 Firmware 页按 `board` 字符串管理 | ⚠️ 简化，无 chip/flash/partition 约束 |
+| 板级 `config.json` 矩阵 | 控制台 Firmware 页按 `board` 管理，并支持 `chip`/`flash_size`/`board_name`/`app_size` 约束；`app_size` 与非活动 OTA 分区比较 | ✅ |
 | 41 语言 / 唤醒词 / AEC / 显示屏 | 控制台 i18n 中英 2 种；仿真器 8 个 `self.*` 工具模拟 LED/音量/屏幕/GPIO | ℹ️ 设备侧由固件决定，仿真器覆盖部分 |
 | `self.*` 设备 MCP | `mcpgw` 汇聚并命名空间化为 `device[<mac>].<tool>`，`docs/mcp-protocol` 双向路由 | ✅ |
 
@@ -169,15 +169,34 @@ idf.py flash monitor
 轮询 activate 得 200 → 重新查 OTA → 连 `ws://<host>:8080/xiaozhi/v1/`。
 详见 `docs/esp32-client.md` 与 `docs/ota*`（上游）。
 
-## 8. 建议补强的三项（按性价比排序）
+## 8. 已落实的三项补强
 
-1. **精确固件匹配**：解析 OTA 请求里的 `chip_model_name`、`flash_size`、
-   `partition_table`、`board.type/name`，让 `firmwareFor` 按板+芯片+flash+非活动分区大小
-   过滤，避免给 4MB 板推 16MB 镜像。
-2. **能力位上报**：在 hello 与 OTA 侧维护 `features`（`mcp`、`mcp_20260728`），
-   让 2.6.x 固件走现代 `tools/list`，减少一次 `initialize` 往返。
-3. **身份头与 v2 激活**：记录 `User-Agent`/`Accept-Language`/`Activation-Version`，
-   可选支持 `Serial-Number` + HMAC 的 v2 激活；同时保持只返回 `websocket` 不含 `mqtt`。
+1. **精确固件匹配**（`server/internal/ota/ota.go`）：`otaRequest` 解析 v2 全字段并
+   写入 `Device`；`firmwareFor` 取 `tenant_id + board` 下最新记录，按
+   `chip`、`flash_size`、`board_name`、`app_size` 逐条过滤。`app_size` 与
+   `inactiveAppPartitionSize()` 计算出的非活动 OTA 槽（`type=0`、
+   `subtype=16/17`、排除 `ota.label`）比较，避免给 4MB 板推 16MB 镜像；
+   设备未上报分区表时不启用该约束，保证老客户端仍可升级。最新兼容记录一旦决定
+   不升级就不再回退到更旧记录，跨租户记录始终不可见。
+2. **能力位上报**（`protocol.ServerFeatures` / `hub.Session` / `device/session.go`）：
+   OTA `protocol.features` 落库为 `Device.Features`，在 hello 缺失 features 时作兜底；
+   服务端 hello 回复声明 `mcp` + `mcp_20260728`；现代设备发 `server/discover`
+   （带 `params._meta`）后直接 `tools/list`，`-32601` 或超时回落到无标记的
+   `tools/list`；legacy 设备维持原有直接 `tools/list`，无需 `initialize` 往返。
+   内置仿真器已升级为现代固件，可回应 `server/discover` 与 `initialize`。
+3. **身份头与 v2 激活**：记录 `User-Agent`（同时作 board/version 兜底）、
+   `Accept-Language`、`Activation-Version`、`Serial-Number`，以及
+   `application.elf_sha256`/`idf_version`。`POST /xiaozhi/ota/activate` 在
+   `Activation-Version: 2` 时校验 `algorithm`/64 位小写 hex `hmac`、
+   serial 与 challenge，并把 proof 落到 `Device.ActivationProof` 供审计。
+   证明合法**不会自动激活**：仍须在控制台输入 6 位码绑定，符合上游「服务按自己的
+   provisioning policy 校验」的约定。设置 `VOXMATE_ACTIVATION_HMAC_KEY` 后启用严格
+   校验，期望值为
+   `HMAC-SHA256(key=SHA256("<key>:<serial>"), msg=challenge)` 的小写 hex；
+   未配置时只做格式校验并记录。OTA 响应始终只有 `websocket` 不含 `mqtt`。
+
+回归测试：`internal/ota/ota_test.go`（身份落库、分区计算、兼容过滤、v1/v2 激活）与
+`internal/device/session_test.go`（现代/legacy/兜底 warmup）。
 
 ## 9. 参考文件索引
 

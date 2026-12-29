@@ -134,6 +134,7 @@ curl -X POST http://localhost:8080/mcp \
 | `VOXMATE_LLM_*` | — | OpenAI 兼容对话接口 |
 | `VOXMATE_ASR_URL` / `VOXMATE_TTS_URL` | — | 语音管道接口 |
 | `VOXMATE_WEB_DIR` | `web` | 单二进制模式下控制台静态目录 |
+| `VOXMATE_ACTIVATION_HMAC_KEY` | — | 可选：严格校验上游 v2 序列号激活证明 |
 
 ## 文档
 
@@ -141,8 +142,8 @@ curl -X POST http://localhost:8080/mcp \
 - [API 与 MCP 接口参考](docs/api.md)
 - [设备协议](docs/protocol.md)
 - [ESP32 接入指南](docs/esp32-client.md)
-- [xiaozhi-esp32 固件配置参考分析](docs/esp32-firmware-config.md)
 - [固件仿真器指南](docs/simulator.md)
+- [上游 ESP32 固件配置对照分析](docs/esp32-firmware-config.md)
 
 ## 控制台说明
 

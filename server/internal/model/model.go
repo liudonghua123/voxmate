@@ -47,27 +47,47 @@ type Device struct {
 	AgentID     *uint      `gorm:"index" json:"agent_id"`
 	Agent       *Agent     `json:"agent,omitempty"`
 	Name        string     `gorm:"size:128" json:"name"`
-	MAC         string     `gorm:"size:32;index" json:"mac"`      // Device-Id header
+	MAC         string     `gorm:"size:32;index" json:"mac"`             // Device-Id header
 	ClientID    string     `gorm:"size:64;uniqueIndex" json:"client_id"` // Client-Id header (uuid)
 	Board       string     `gorm:"size:64" json:"board"`
 	Firmware    string     `gorm:"size:32" json:"firmware"`
 	Activated   bool       `gorm:"default:false" json:"activated"`
 	LastSeenAt  *time.Time `json:"last_seen_at"`
 	LastSession string     `gorm:"size:64" json:"last_session"`
-	CreatedAt   time.Time  `json:"created_at"`
-	UpdatedAt   time.Time  `json:"updated_at"`
+
+	// Hardware identity reported by the upstream v2 OTA request. These are
+	// used for firmware compatibility matching and console diagnostics.
+	ChipModel      string `gorm:"column:chip_model;size:32" json:"chip_model"`
+	FlashSize      int64  `gorm:"column:flash_size" json:"flash_size"`
+	PartitionTable string `gorm:"column:partition_table;type:text" json:"partition_table"` // JSON array of partition entries
+	OtaLabel       string `gorm:"column:ota_label;size:32" json:"ota_label"`
+	BoardName      string `gorm:"column:board_name;size:64" json:"board_name"`
+	Manufacturer   string `gorm:"column:manufacturer;size:64" json:"manufacturer"`
+	ElfSHA256      string `gorm:"column:elf_sha256;size:64" json:"elf_sha256"`
+	IDFVersion     string `gorm:"column:idf_version;size:32" json:"idf_version"`
+	Features       string `gorm:"column:features;type:text" json:"features"` // JSON map from protocol.features
+
+	// Identity headers from the upstream OTA / activation protocol.
+	UserAgent         string `gorm:"column:user_agent;size:128" json:"user_agent"`
+	Language          string `gorm:"column:language;size:16" json:"language"`
+	ActivationVersion int    `gorm:"column:activation_version" json:"activation_version"`
+	SerialNumber      string `gorm:"column:serial_number;size:128" json:"serial_number"`
+	ActivationProof   string `gorm:"column:activation_proof;type:text" json:"activation_proof"` // v2 hmac proof, for auditing
+
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // ActivationCode is the short code a device displays during binding.
 type ActivationCode struct {
-	ID        uint       `gorm:"primaryKey" json:"id"`
-	TenantID  uint       `gorm:"index;not null" json:"tenant_id"`
-	DeviceID  uint       `gorm:"index;not null" json:"device_id"`
-	Code      string     `gorm:"size:16;uniqueIndex" json:"code"`
-	Challenge string     `gorm:"size:64" json:"challenge"`
-	Used      bool       `gorm:"default:false" json:"used"`
-	ExpiresAt time.Time  `json:"expires_at"`
-	CreatedAt time.Time  `json:"created_at"`
+	ID        uint      `gorm:"primaryKey" json:"id"`
+	TenantID  uint      `gorm:"index;not null" json:"tenant_id"`
+	DeviceID  uint      `gorm:"index;not null" json:"device_id"`
+	Code      string    `gorm:"size:16;uniqueIndex" json:"code"`
+	Challenge string    `gorm:"size:64" json:"challenge"`
+	Used      bool      `gorm:"default:false" json:"used"`
+	ExpiresAt time.Time `json:"expires_at"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // MCPTool is a cloud-side tool exposed over MCP. Devices report their own
@@ -78,7 +98,7 @@ type MCPTool struct {
 	TenantID    uint      `gorm:"index;not null" json:"tenant_id"`
 	Name        string    `gorm:"size:128;not null" json:"name"`
 	Description string    `gorm:"size:512" json:"description"`
-	InputSchema string    `gorm:"type:text" json:"input_schema"` // JSON schema string
+	InputSchema string    `gorm:"type:text" json:"input_schema"`    // JSON schema string
 	Kind        string    `gorm:"size:32;default:http" json:"kind"` // http / builtin
 	Endpoint    string    `gorm:"size:512" json:"endpoint"`         // for kind=http
 	Method      string    `gorm:"size:8;default:POST" json:"method"`
@@ -111,7 +131,10 @@ type Conversation struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
-// Firmware tracks OTA binaries per board.
+// Firmware tracks OTA binaries per board. Empty constraint fields mean
+// "any device"; they let an operator avoid offering a 16MB image to a 4MB
+// board (upstream docs/ota.md §5: match board, chip, flash and the inactive
+// OTA partition size).
 type Firmware struct {
 	ID        uint      `gorm:"primaryKey" json:"id"`
 	TenantID  uint      `gorm:"index;not null" json:"tenant_id"`
@@ -119,5 +142,9 @@ type Firmware struct {
 	Version   string    `gorm:"size:32" json:"version"`
 	URL       string    `gorm:"size:512" json:"url"`
 	Force     bool      `gorm:"default:false" json:"force"`
+	Chip      string    `gorm:"size:32" json:"chip"`       // e.g. esp32s3, empty = any
+	FlashSize int64     `json:"flash_size"`                // exact bytes, 0 = any
+	BoardName string    `gorm:"size:64" json:"board_name"` // board.name, empty = any
+	AppSize   int64     `json:"app_size"`                  // binary bytes, 0 = unknown
 	CreatedAt time.Time `json:"created_at"`
 }

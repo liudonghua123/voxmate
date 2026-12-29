@@ -108,6 +108,34 @@ Content-Type: application/json
 Response `201 Created` returns the persisted `PushMessage` with `status`:
 `delivered` (at least one online device received it) or `pending`.
 
+### Firmware releases
+
+```http
+POST /api/v1/firmware
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "board": "kevin-c3",
+  "version": "2.6.3",
+  "url": "https://cdn.example.com/kevin-c3/2.6.3.bin",
+  "force": false,
+  "chip": "esp32c3",
+  "flash_size": 4194304,
+  "board_name": "kevin-c3",
+  "app_size": 1900000
+}
+```
+
+`board`, `version` and `url` are required. The optional constraint fields are
+matched against the device's v2 OTA request: `chip` (`chip_model_name`),
+`flash_size` (bytes), `board_name` (`board.name`) and `app_size` (binary bytes,
+must not exceed the inactive OTA partition size). Empty/zero means "any".
+The console takes Flash/image sizes in MB and converts them to bytes.
+`force: true` ignores the version comparison and returns
+`firmware.force: 1` to the device. Only the newest compatible release for the
+device's tenant and board is considered.
+
 ### Virtual device commands
 
 `POST /api/v1/simulator/:id/command` accepts `{"command": "...", "text": "..."}`:

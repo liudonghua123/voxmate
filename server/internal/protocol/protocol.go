@@ -23,6 +23,23 @@ type Hello struct {
 	AudioParams *AudioParams   `json:"audio_params,omitempty"`
 }
 
+// ServerFeatures advertises the MCP revisions VoxMate's gateway supports.
+// Upstream firmware keeps features.mcp true and uses mcp_20260728 to signal
+// the modern (initialize-free) revision; OTA protocol.features and hello
+// share that same capability source (upstream docs/mcp-protocol.md §1).
+func ServerFeatures() map[string]any {
+	return map[string]any{"mcp": true, "mcp_20260728": true}
+}
+
+// ModernMeta is the params._meta block required by modern MCP requests.
+func ModernMeta() map[string]any {
+	return map[string]any{
+		"io.modelcontextprotocol/protocolVersion":   "2026-07-28",
+		"io.modelcontextprotocol/clientCapabilities": map[string]any{},
+		"io.modelcontextprotocol/clientInfo":         map[string]any{"name": "voxmate", "version": "2.6.1"},
+	}
+}
+
 // ---------- listen ----------
 
 type Listen struct {

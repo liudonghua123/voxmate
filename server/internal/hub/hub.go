@@ -28,8 +28,9 @@ type Session struct {
 	// DeviceTools are the MCP tools the firmware reported for this session.
 	DeviceTools []Tool
 
-	mu      sync.Mutex
-	pending map[any]chan json.RawMessage // rpc id -> response channel
+	mu       sync.Mutex
+	features map[string]bool            // OTA protocol.features, hello fallback
+	pending  map[any]chan json.RawMessage // rpc id -> response channel
 }
 
 // Tool is an MCP tool descriptor (device- or cloud-side).
@@ -160,6 +161,25 @@ func (s *Session) SetListening(v bool) {
 	s.mu.Lock()
 	s.Listening = v
 	s.mu.Unlock()
+}
+
+// SetFeatures stores the capability map reported in the OTA request. It is
+// used when a firmware omits features from its conversation hello.
+func (s *Session) SetFeatures(f map[string]bool) {
+	s.mu.Lock()
+	s.features = f
+	s.mu.Unlock()
+}
+
+// FeaturesSnapshot returns a copy of the stored capability map.
+func (s *Session) FeaturesSnapshot() map[string]bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make(map[string]bool, len(s.features))
+	for k, v := range s.features {
+		out[k] = v
+	}
+	return out
 }
 
 // SetDeviceTools stores the tool descriptors reported by the firmware.
