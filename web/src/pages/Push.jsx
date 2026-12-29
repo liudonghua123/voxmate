@@ -1,16 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Broadcast, Check, PaperPlaneTilt } from '@phosphor-icons/react'
+import { Broadcast, PaperPlaneTilt } from '@phosphor-icons/react'
 import { api } from '../api.js'
 import { useApp } from '../App.jsx'
 import { useI18n } from '../i18n/index.jsx'
 import { EmptyState, FieldError, Segmented, Skeleton, Tag } from '../components/ui.jsx'
+import DevicePicker from '../components/DevicePicker.jsx'
 
 export default function Push() {
   const { toast } = useApp()
   const { t } = useI18n()
   const [devices, setDevices] = useState(null)
   const [history, setHistory] = useState(null)
-  const [target, setTarget] = useState(0)
+  const [targets, setTargets] = useState([])
   const [type, setType] = useState('notify')
   const [payload, setPayload] = useState('')
   const [error, setError] = useState('')
@@ -57,19 +58,32 @@ export default function Push() {
     e.preventDefault()
     setError('')
     try { JSON.parse(payload) } catch { setError(t('ps.invalidJson')); return }
+    const valid = targets.filter(id => (devices || []).some(d => d.id === id))
+    const ids = valid.length ? valid : [0]
     setSending(true)
     try {
-      const r = await api('/push', { method: 'POST', body: { device_id: target, type, payload } })
-      toast(r.status === 'delivered' ? t('ps.delivered') : t('ps.queued'))
-      setHistory(await api('/push'))
-    } catch (err) {
-      setError(err.message)
+      let delivered = 0
+      const failures = []
+      for (const id of ids) {
+        try {
+          const r = await api('/push', { method: 'POST', body: { device_id: id, type, payload } })
+          if (r.status === 'delivered') delivered++
+        } catch (err) {
+          failures.push(err.message)
+        }
+      }
+      try { setHistory(await api('/push')) } catch { /* keep previous history */ }
+      if (failures.length) setError(t('ps.partialError', { msg: failures[0] }))
+      if (ids.length > 1) toast(t('ps.sentSummary', { ok: delivered, total: ids.length }))
+      else if (delivered > 0) toast(t('ps.delivered'))
+      else if (!failures.length) toast(t('ps.queued'))
     } finally {
       setSending(false)
     }
   }
 
   const online = (devices || []).filter(d => d.online).length
+  const nameOf = id => (devices || []).find(d => d.id === id)?.name || `#${id}`
 
   return (
     <>
@@ -87,36 +101,13 @@ export default function Push() {
             <h2 className="card-title">{t('ps.targetTitle')}</h2>
           </div>
 
-          {!devices ? (
-            <div className="stack" style={{ gap: 10 }}>
-              {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} h={56} r={12} />)}
-            </div>
-          ) : (
-            <div className="target-grid" role="radiogroup" aria-label={t('ps.targetTitle')}>
-              <button type="button" role="radio" aria-checked={target === 0}
-                className="target" onClick={() => setTarget(0)}>
-                <span className="target-mark">
-                  {target === 0 && <Check size={12} weight="bold" style={{ color: 'var(--mark-on-accent)' }} />}
-                </span>
-                <span>
-                  <div className="target-name">{t('ps.allDevices')}</div>
-                  <div className="target-meta">{t('ps.broadcastTo', { n: online })}</div>
-                </span>
-              </button>
-              {devices.map(d => (
-                <button key={d.id} type="button" role="radio" aria-checked={target === d.id}
-                  className="target" onClick={() => setTarget(d.id)}>
-                  <span className="target-mark">
-                    {target === d.id && <Check size={12} weight="bold" style={{ color: 'var(--mark-on-accent)' }} />}
-                  </span>
-                  <span>
-                    <div className="target-name">{d.name}</div>
-                    <div className="target-meta">{d.mac} · {d.online ? t('common.online') : t('common.offline')}</div>
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
+          <div style={{ marginBottom: 0 }}>
+            {!devices ? (
+              <Skeleton h={44} r={8} />
+            ) : (
+              <DevicePicker devices={devices} value={targets} onChange={setTargets} />
+            )}
+          </div>
 
           <div className="card-head" style={{ marginTop: 28 }}>
             <h2 className="card-title">{t('ps.typeTitle')}</h2>
@@ -132,7 +123,10 @@ export default function Push() {
 
           <button className="btn btn-primary" style={{ width: '100%' }} disabled={sending}>
             <PaperPlaneTilt size={16} weight="fill" />
-            {sending ? t('ps.sending') : target === 0 ? t('ps.broadcastAction') : t('ps.sendTo', { id: target })}
+            {sending ? t('ps.sending')
+              : targets.length > 1 ? t('ps.sendToCount', { n: targets.length })
+              : targets.length === 1 ? t('ps.sendTo', { id: targets[0] })
+              : t('ps.broadcastAction')}
           </button>
         </form>
 
@@ -164,8 +158,8 @@ export default function Push() {
                   {history.map(m => (
                     <tr key={m.id}>
                       <td><Tag tone="idle">{m.type}</Tag></td>
-                      <td className="dim">{m.device_id ? `#${m.device_id}` : t('ps.broadcast')}</td>
-                      <td className="mono dim" style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <td className="dim">{m.device_id ? nameOf(m.device_id) : t('ps.broadcast')}</td>
+                      <td className="mono dim" style={{ maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {m.payload}
                       </td>
                       <td>{m.status === 'delivered'
