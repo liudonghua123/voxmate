@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
+import { useToast } from '@astryxdesign/core/Toast'
 import { api, getToken, logout } from './api.js'
 import { useI18n } from './i18n/index.jsx'
 import Shell from './components/Shell.jsx'
@@ -28,15 +29,14 @@ const PAGE_TITLE = {
 
 export default function App() {
   const [me, setMe] = useState(null)
-  const [toastMsg, setToastMsg] = useState('')
   const navigate = useNavigate()
+  const showToast = useToast()
   const { t } = useI18n()
   const location = useLocation()
 
-  const toast = useCallback((msg) => {
-    setToastMsg(msg)
-    setTimeout(() => setToastMsg(''), 2400)
-  }, [])
+  const toast = useCallback((msg, type = 'info') => {
+    showToast({ body: msg, type, autoHideDuration: 2400 })
+  }, [showToast])
 
   useEffect(() => {
     if (!getToken()) return
@@ -82,7 +82,6 @@ export default function App() {
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
       )}
-      {toastMsg && <div className="toast">{toastMsg}</div>}
     </AppCtx.Provider>
   )
 }

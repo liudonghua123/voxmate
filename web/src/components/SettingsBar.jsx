@@ -1,5 +1,7 @@
 import React from 'react'
 import { Desktop, Moon, Sun, Translate } from '@phosphor-icons/react'
+import { HStack } from '@astryxdesign/core/Layout'
+import { Text } from '@astryxdesign/core/Text'
 import Menu from './Menu.jsx'
 import { useI18n } from '../i18n/index.jsx'
 import { THEME_PREF, useTheme } from '../theme.jsx'
@@ -30,7 +32,7 @@ export default function SettingsBar({ compact = false }) {
   }))
 
   return (
-    <div className="settings-bar">
+    <HStack gap={1} vAlign="center">
       <Menu
         label={t('theme.label')}
         title={`${t('theme.label')} · ${t(`theme.${pref}`)}`}
@@ -40,9 +42,11 @@ export default function SettingsBar({ compact = false }) {
       <Menu
         label={t('lang.label')}
         title={`${t('lang.label')} · ${locale === 'zh' ? '中文' : 'English'}`}
-        trigger={compact ? <Translate size={17} /> : (<><Translate size={17} /><span className="lang-tag">{locale === 'zh' ? '中' : 'EN'}</span></>)}
+        trigger={compact
+          ? <Translate size={17} />
+          : <HStack gap={1} vAlign="center"><Translate size={17} /><Text type="supporting" weight="semibold">{locale === 'zh' ? '中' : 'EN'}</Text></HStack>}
         items={langItems}
       />
-    </div>
+    </HStack>
   )
 }

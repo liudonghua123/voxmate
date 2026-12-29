@@ -1,6 +1,14 @@
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { PlugsConnected, WarningCircle } from '@phosphor-icons/react'
+import { PlugsConnected } from '@phosphor-icons/react'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
+import { Card } from '@astryxdesign/core/Card'
+import { Center } from '@astryxdesign/core/Center'
+import { Icon } from '@astryxdesign/core/Icon'
+import { HStack, VStack } from '@astryxdesign/core/Layout'
+import { Heading, Text } from '@astryxdesign/core/Text'
+import { TextInput } from '@astryxdesign/core/TextInput'
 import { login } from '../api.js'
 import { useI18n } from '../i18n/index.jsx'
 import SettingsBar from '../components/SettingsBar.jsx'
@@ -36,42 +44,51 @@ export default function Login() {
   }
 
   return (
-    <div className="auth">
-      <div className="auth-settings"><SettingsBar compact /></div>
-      <form className="auth-card" onSubmit={submit} noValidate>
-        <div className="auth-mark"><PlugsConnected size={20} weight="fill" /></div>
-        <h1 className="auth-title">{t('login.title')}</h1>
-        <p className="auth-sub">{t('login.subtitle')}</p>
+    <Center padding={6} minHeight="100dvh" role="main">
+      <VStack gap={4} width="100%" maxWidth={420}>
+        <HStack justify="end">
+          <SettingsBar compact />
+        </HStack>
+        <VStack gap={2} hAlign="center">
+          <Icon icon={PlugsConnected} size="lg" />
+          <Heading level={1} accessibilityLevel={1}>{t('login.title')}</Heading>
+          <Text type="body" color="secondary">{t('login.subtitle')}</Text>
+        </VStack>
 
-        {error && (
-          <div className="notice notice-bad" style={{ marginBottom: 16 }} role="alert">
-            <WarningCircle size={16} weight="fill" />
-            {error}
-          </div>
-        )}
-
-        <div className="field">
-          <label htmlFor="email">{t('login.email')}</label>
-          <input id="email" className={`input${error ? ' input-invalid' : ''}`} type="email"
-            autoComplete="username" value={email}
-            onChange={e => setEmail(e.target.value)} placeholder="ops@qingyou.dev" />
-        </div>
-
-        <div className="field">
-          <label htmlFor="password">{t('login.password')}</label>
-          <input id="password" className={`input${error ? ' input-invalid' : ''}`} type="password"
-            autoComplete="current-password" value={password}
-            onChange={e => setPassword(e.target.value)} />
-        </div>
-
-        <button className="btn btn-primary" style={{ width: '100%' }} disabled={busy}>
-          {busy ? t('login.busy') : t('login.submit')}
-        </button>
-
-        <p className="dim" style={{ marginTop: 16, fontSize: 13 }}>
-          {t('login.demo')}
-        </p>
-      </form>
-    </div>
+        <Card padding={8} width="100%">
+          <VStack gap={4}>
+            {error && <Banner status="error" title={error} container="card" collapsible={false} />}
+            <form onSubmit={submit} noValidate>
+              <VStack gap={4}>
+                <TextInput
+                  label={t('login.email')}
+                  type="email"
+                  value={email}
+                  onChange={setEmail}
+                  placeholder="ops@qingyou.dev"
+                  autoComplete="username"
+                />
+                <TextInput
+                  label={t('login.password')}
+                  type="password"
+                  value={password}
+                  onChange={setPassword}
+                  autoComplete="current-password"
+                />
+                <Button
+                  label={busy ? t('login.busy') : t('login.submit')}
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  width="100%"
+                  isLoading={busy}
+                />
+              </VStack>
+            </form>
+            <Text type="supporting" color="secondary">{t('login.demo')}</Text>
+          </VStack>
+        </Card>
+      </VStack>
+    </Center>
   )
 }

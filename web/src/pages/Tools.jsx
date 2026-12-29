@@ -1,10 +1,22 @@
-import React, { useEffect, useState } from 'react'
-import { DeviceMobile, FloppyDisk, Plus, TerminalWindow, Trash, Wrench } from '@phosphor-icons/react'
+import React, { useEffect, useMemo, useState } from 'react'
+import { Plus, Trash } from '@phosphor-icons/react'
+import { Badge } from '@astryxdesign/core/Badge'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
+import { Card } from '@astryxdesign/core/Card'
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
+import { HStack, VStack } from '@astryxdesign/core/Layout'
+import { Selector } from '@astryxdesign/core/Selector'
+import { Table } from '@astryxdesign/core/Table'
+import { Text } from '@astryxdesign/core/Text'
+import { TextArea } from '@astryxdesign/core/TextArea'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import { Token } from '@astryxdesign/core/Token'
 import { api } from '../api.js'
 import { useApp } from '../App.jsx'
 import { useI18n } from '../i18n/index.jsx'
 import Panel from '../components/Panel.jsx'
-import { EmptyState, FieldError, Skeleton, Tag } from '../components/ui.jsx'
+import { EmptyState, PageHead, Skeleton } from '../components/ui.jsx'
 
 const EMPTY = {
   name: '', description: '', kind: 'http', endpoint: '', method: 'POST',
@@ -69,115 +81,89 @@ export default function Tools() {
   const cloud = data?.cloud || []
   const devices = data?.devices || []
 
+  const columns = useMemo(() => [
+    { key: 'name', header: t('tl.colName'), renderCell: tool => <Text type="code" weight="semibold">{tool.name}</Text> },
+    { key: 'description', header: t('tl.colDescription'), renderCell: tool => <Text color="secondary">{tool.description || '—'}</Text> },
+    { key: 'kind', header: t('tl.colKind'), renderCell: tool => <Badge variant="neutral" label={tool.kind} /> },
+    { key: 'endpoint', header: t('tl.colEndpoint'), renderCell: tool => <Text type="code" color="secondary" maxLines={1}>{tool.endpoint || '—'}</Text> },
+    {
+      key: 'enabled', header: t('tl.colStatus'),
+      renderCell: tool => tool.enabled
+        ? <Badge variant="success" label={t('common.enabled')} />
+        : <Badge variant="neutral" label={t('common.disabled')} />,
+    },
+    {
+      key: 'actions', header: t('tl.colActions'), align: 'end',
+      renderCell: tool => (
+        <HStack gap={1} justify="end">
+          <Button label={t('common.test')} variant="ghost" size="sm" onClick={() => { setTesting(tool); setTestResult(null); setTestArgs('{}') }} />
+          <Button label={t('common.edit')} variant="ghost" size="sm" onClick={() => { setEditing({ ...tool }); setError('') }} />
+          <Button label={t('common.deleteAria', { name: tool.name })} variant="ghost" size="sm" isIconOnly icon={<Trash size={14} />} onClick={() => remove(tool.id)} />
+        </HStack>
+      ),
+    },
+  ], [t])
+
   return (
-    <>
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">{t('tl.title')}</h1>
-          <p className="page-sub">{t('tl.sub')}</p>
-        </div>
-        <button className="btn btn-primary" onClick={() => { setEditing({ ...EMPTY }); setError('') }}>
-          <Plus size={16} />{t('tl.new')}
-        </button>
-      </div>
+    <VStack gap={6}>
+      <PageHead
+        title={t('tl.title')}
+        subtitle={t('tl.sub')}
+        action={<Button label={t('tl.new')} variant="primary" icon={<Plus size={16} />} onClick={() => { setEditing({ ...EMPTY }); setError('') }} />}
+      />
 
-      <section className="card">
-        <div className="card-head">
-          <h2 className="card-title">{t('tl.cloudTitle')}</h2>
-          <span className="card-note">{t('tl.cloudNote')}</span>
-        </div>
-        {!data ? (
-          <div className="stack" style={{ gap: 14 }}>
-            {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} h={16} w={i % 2 ? '58%' : '40%'} />)}
-          </div>
-        ) : cloud.length === 0 ? (
-          <EmptyState
-            icon={<Wrench size={24} />}
-            title={t('tl.emptyTitle')}
-            text={t('tl.emptyText')}
-            action={
-              <button className="btn btn-primary" onClick={() => setEditing({ ...EMPTY })}>
-                <Plus size={16} />{t('tl.new')}
-              </button>
-            }
-          />
-        ) : (
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>{t('tl.colName')}</th><th>{t('tl.colDescription')}</th><th>{t('tl.colKind')}</th>
-                  <th>{t('tl.colEndpoint')}</th><th>{t('tl.colStatus')}</th>
-                  <th style={{ textAlign: 'right' }}>{t('tl.colActions')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {cloud.map(tool => (
-                  <tr key={tool.id}>
-                    <td className="mono" style={{ fontWeight: 500 }}>{tool.name}</td>
-                    <td className="dim">{tool.description || '—'}</td>
-                    <td><Tag tone="idle">{tool.kind}</Tag></td>
-                    <td className="mono dim" style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {tool.endpoint || '—'}
-                    </td>
-                    <td>{tool.enabled ? <Tag tone="live">{t('common.enabled')}</Tag> : <Tag tone="idle">{t('common.disabled')}</Tag>}</td>
-                    <td>
-                      <div className="actions">
-                        <button className="btn btn-ghost btn-sm" onClick={() => { setTesting(tool); setTestResult(null); setTestArgs('{}') }}>
-                          <FloppyDisk size={14} />{t('common.test')}
-                        </button>
-                        <button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ ...tool }); setError('') }}>
-                          {t('common.edit')}
-                        </button>
-                        <button className="btn btn-ghost btn-sm" onClick={() => remove(tool.id)}
-                          aria-label={t('common.deleteAria', { name: tool.name })}>
-                          <Trash size={14} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+      <Card padding={5}>
+        <VStack gap={4}>
+          <VStack gap={1}>
+            <Text weight="semibold" size="lg">{t('tl.cloudTitle')}</Text>
+            <Text type="supporting" color="secondary">{t('tl.cloudNote')}</Text>
+          </VStack>
+          {!data ? (
+            <VStack gap={3}>
+              {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} h={16} w={i % 2 ? '58%' : '40%'} />)}
+            </VStack>
+          ) : cloud.length === 0 ? (
+            <EmptyState
+              title={t('tl.emptyTitle')}
+              text={t('tl.emptyText')}
+              action={<Button label={t('tl.new')} variant="primary" icon={<Plus size={16} />} onClick={() => setEditing({ ...EMPTY })} />}
+            />
+          ) : (
+            <Table data={cloud} columns={columns} idKey="id" hasHover density="compact" />
+          )}
+        </VStack>
+      </Card>
 
-      <section className="card">
-        <div className="card-head">
-          <h2 className="card-title">{t('tl.deviceTitle')}</h2>
-          <span className="card-note">{t('tl.deviceNote')}</span>
-        </div>
-        {devices.length === 0 ? (
-          <EmptyState
-            icon={<DeviceMobile size={24} />}
-            title={t('tl.noDeviceTitle')}
-            text={t('tl.noDeviceText')}
-          />
-        ) : (
-          <div className="stack" style={{ gap: 20 }}>
-            {devices.map(d => (
-              <div key={d.device_id}>
-                <div className="row-between" style={{ marginBottom: 8 }}>
-                  <div className="row" style={{ gap: 8 }}>
-                    <TerminalWindow size={16} />
-                    <b>{d.name}</b>
-                    <span className="mono dim">{d.mac}</span>
-                  </div>
-                  <Tag tone="live">{t('common.online')}</Tag>
-                </div>
-                <div className="row wrap" style={{ gap: 8 }}>
+      <Card padding={5}>
+        <VStack gap={4}>
+          <VStack gap={1}>
+            <Text weight="semibold" size="lg">{t('tl.deviceTitle')}</Text>
+            <Text type="supporting" color="secondary">{t('tl.deviceNote')}</Text>
+          </VStack>
+          {devices.length === 0 ? (
+            <EmptyState title={t('tl.noDeviceTitle')} text={t('tl.noDeviceText')} />
+          ) : (
+            <VStack gap={4}>
+              {devices.map(d => (
+                <VStack key={d.device_id} gap={2}>
+                  <HStack gap={2} vAlign="center" justify="between">
+                    <HStack gap={2} vAlign="center">
+                      <Text weight="semibold">{d.name}</Text>
+                      <Text type="code" color="secondary">{d.mac}</Text>
+                    </HStack>
+                    <Badge variant="success" label={t('common.online')} />
+                  </HStack>
                   {d.tools.length === 0
-                    ? <span className="dim">{t('tl.noTools')}</span>
-                    : d.tools.map(tool => (
-                      <span key={tool.name} className="badge badge-idle mono" title={tool.description}>{tool.name}</span>
-                    ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+                    ? <Text color="secondary">{t('tl.noTools')}</Text>
+                    : <HStack gap={1} wrap="wrap">
+                      {d.tools.map(tool => <Token key={tool.name} label={tool.name} />)}
+                    </HStack>}
+                </VStack>
+              ))}
+            </VStack>
+          )}
+        </VStack>
+      </Card>
 
       {editing && (
         <Panel
@@ -185,76 +171,82 @@ export default function Tools() {
           onClose={() => setEditing(null)}
           footer={
             <>
-              <button className="btn btn-ghost" onClick={() => setEditing(null)}>{t('common.cancel')}</button>
-              <button className="btn btn-primary" onClick={save}>{t('common.save')}</button>
+              <Button label={t('common.cancel')} variant="ghost" onClick={() => setEditing(null)} />
+              <Button label={t('common.save')} variant="primary" onClick={save} />
             </>
           }
         >
-          <div className="field">
-            <label htmlFor="t-name">{t('tl.name')}</label>
-            <input id="t-name" className={`input mono${error ? ' input-invalid' : ''}`} value={editing.name}
-              placeholder="weather.query" onChange={e => setEditing({ ...editing, name: e.target.value })} />
-            <FieldError>{error}</FieldError>
-          </div>
-          <div className="field">
-            <label htmlFor="t-desc">{t('tl.desc')}</label>
-            <input id="t-desc" className="input" value={editing.description || ''}
-              onChange={e => setEditing({ ...editing, description: e.target.value })} />
-          </div>
-          <div className="field">
-            <label htmlFor="t-kind">{t('tl.kind')}</label>
-            <select id="t-kind" className="select" value={editing.kind}
-              onChange={e => setEditing({ ...editing, kind: e.target.value })}>
-              <option value="http">{t('tl.kindHttp')}</option>
-              <option value="builtin">{t('tl.kindBuiltin')}</option>
-            </select>
-          </div>
-          {editing.kind === 'http' && (
-            <div className="form-grid">
-              <div className="field">
-                <label htmlFor="t-endpoint">{t('tl.endpoint')}</label>
-                <input id="t-endpoint" className="input mono" value={editing.endpoint || ''}
-                  onChange={e => setEditing({ ...editing, endpoint: e.target.value })} />
-              </div>
-              <div className="field">
-                <label htmlFor="t-method">{t('tl.method')}</label>
-                <select id="t-method" className="select" value={editing.method}
-                  onChange={e => setEditing({ ...editing, method: e.target.value })}>
-                  <option>POST</option><option>GET</option>
-                </select>
-              </div>
-            </div>
-          )}
-          <div className="field">
-            <label htmlFor="t-schema">{t('tl.schema')}</label>
-            <textarea id="t-schema" className="textarea mono" value={editing.input_schema}
-              onChange={e => setEditing({ ...editing, input_schema: e.target.value })} />
-          </div>
-          <label className="checkbox">
-            <input type="checkbox" checked={!!editing.enabled}
-              onChange={e => setEditing({ ...editing, enabled: e.target.checked })} />
-            {t('tl.enableTool')}
-          </label>
+          <VStack gap={4}>
+            <TextInput
+              label={t('tl.name')}
+              placeholder="weather.query"
+              value={editing.name || ''}
+              onChange={v => setEditing({ ...editing, name: v })}
+              status={error ? { type: 'error', message: error } : undefined}
+            />
+            <TextInput
+              label={t('tl.desc')}
+              value={editing.description || ''}
+              onChange={v => setEditing({ ...editing, description: v })}
+            />
+            <Selector
+              label={t('tl.kind')}
+              value={editing.kind}
+              onChange={v => setEditing({ ...editing, kind: v || 'http' })}
+              options={[
+                { value: 'http', label: t('tl.kindHttp') },
+                { value: 'builtin', label: t('tl.kindBuiltin') },
+              ]}
+            />
+            {editing.kind === 'http' && (
+              <HStack gap={3} wrap="wrap">
+                <TextInput
+                  label={t('tl.endpoint')}
+                  value={editing.endpoint || ''}
+                  onChange={v => setEditing({ ...editing, endpoint: v })}
+                />
+                <Selector
+                  label={t('tl.method')}
+                  value={editing.method}
+                  onChange={v => setEditing({ ...editing, method: v || 'POST' })}
+                  options={[{ value: 'POST', label: 'POST' }, { value: 'GET', label: 'GET' }]}
+                />
+              </HStack>
+            )}
+            <TextArea
+              label={t('tl.schema')}
+              value={editing.input_schema || ''}
+              onChange={v => setEditing({ ...editing, input_schema: v })}
+            />
+            <TextArea
+              label={t('tl.headers')}
+              value={editing.headers || '{}'}
+              onChange={v => setEditing({ ...editing, headers: v })}
+            />
+            <CheckboxInput
+              label={t('tl.enableTool')}
+              value={!!editing.enabled}
+              onChange={checked => setEditing({ ...editing, enabled: checked })}
+            />
+          </VStack>
         </Panel>
       )}
 
       {testing && (
         <Panel title={t('tl.testTitle')} description={testing.name} onClose={() => setTesting(null)}>
-          <div className="field">
-            <label htmlFor="t-args">{t('tl.args')}</label>
-            <textarea id="t-args" className="textarea mono" value={testArgs}
-              onChange={e => setTestArgs(e.target.value)} />
-          </div>
-          {testResult?.state === 'running' && <Skeleton h={64} />}
-          {testResult?.state === 'error' && (
-            <div className="notice notice-bad" style={{ marginBottom: 16 }}>{testResult.text}</div>
-          )}
-          {testResult?.state === 'ok' && (
-            <div className="code" style={{ marginBottom: 16 }}>{testResult.text}</div>
-          )}
-          <button className="btn btn-primary" onClick={runTest}>{t('common.invoke')}</button>
+          <VStack gap={4}>
+            <TextArea label={t('tl.args')} value={testArgs} onChange={setTestArgs} />
+            {testResult?.state === 'running' && <Skeleton h={64} />}
+            {testResult?.state === 'error' && <Banner status="error" title={testResult.text} container="card" collapsible={false} />}
+            {testResult?.state === 'ok' && (
+              <Card variant="muted" padding={3}>
+                <Text type="code">{testResult.text}</Text>
+              </Card>
+            )}
+            <Button label={t('common.invoke')} variant="primary" onClick={runTest} />
+          </VStack>
         </Panel>
       )}
-    </>
+    </VStack>
   )
 }

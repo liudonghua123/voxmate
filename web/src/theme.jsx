@@ -1,4 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { Theme as AstryxTheme } from '@astryxdesign/core/theme'
+import { themes, defaultThemeSlug } from './astryx-themes.js'
 
 export const THEME_PREF = { SYSTEM: 'system', LIGHT: 'light', DARK: 'dark' }
 const STORAGE_KEY = 'vxm.theme'
@@ -66,5 +68,11 @@ export function ThemeProvider({ children }) {
   useEffect(() => { applyTheme(pref) }, [pref])
 
   const value = useMemo(() => ({ pref, resolved, setPref }), [pref, resolved, setPref])
-  return <ThemeCtx.Provider value={value}>{children}</ThemeCtx.Provider>
+  return (
+    <ThemeCtx.Provider value={value}>
+      <AstryxTheme theme={themes[defaultThemeSlug]} mode={pref}>
+        {children}
+      </AstryxTheme>
+    </ThemeCtx.Provider>
+  )
 }

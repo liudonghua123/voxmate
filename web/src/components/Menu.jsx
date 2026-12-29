@@ -1,61 +1,45 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useState } from 'react'
 import { Check } from '@phosphor-icons/react'
+import { Button } from '@astryxdesign/core/Button'
+import { VStack } from '@astryxdesign/core/Layout'
+import { Popover } from '@astryxdesign/core/Popover'
 
-/**
- * Lightweight popover menu: anchored trigger + floating list.
- * Closes on outside click, Escape, or item selection.
- */
-export default function Menu({ trigger, items, label, title, align = 'right' }) {
+/** Anchored switcher menu built on Astryx Popover. */
+export default function Menu({ trigger, items, label, title, align = 'end' }) {
   const [open, setOpen] = useState(false)
-  const rootRef = useRef(null)
-
-  useEffect(() => {
-    if (!open) return
-    function onDown(e) {
-      if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false)
-    }
-    function onKey(e) {
-      if (e.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
-
   return (
-    <div className="menu-wrap" ref={rootRef}>
-      <button
-        type="button"
-        className="btn btn-ghost btn-sm icon-btn"
-        aria-label={label}
-        title={title || label}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen(v => !v)}
-      >
-        {trigger}
-      </button>
-      {open && (
-        <div className="menu-pop" role="menu" data-align={align}>
+    <Popover
+      label={label}
+      padding={2}
+      width={180}
+      alignment={align}
+      isOpen={open}
+      onOpenChange={setOpen}
+      content={
+        <VStack gap={0.5}>
           {items.map(it => (
-            <button
+            <Button
               key={it.value}
-              type="button"
-              role="menuitemradio"
-              aria-checked={it.checked}
-              className={`menu-item${it.checked ? ' checked' : ''}`}
+              label={it.label}
+              variant={it.checked ? 'secondary' : 'ghost'}
+              size="sm"
+              icon={it.icon}
+              width="100%"
+              endContent={it.checked ? <Check size={14} weight="bold" /> : null}
               onClick={() => { it.onSelect(); setOpen(false) }}
-            >
-              <span className="menu-item-icon">{it.icon}</span>
-              <span className="menu-item-label">{it.label}</span>
-              {it.checked && <Check size={14} weight="bold" className="menu-item-check" />}
-            </button>
+            />
           ))}
-        </div>
-      )}
-    </div>
+        </VStack>
+      }
+    >
+      <Button
+        label={label}
+        tooltip={title || label}
+        variant="ghost"
+        size="sm"
+        isIconOnly
+        icon={trigger}
+      />
+    </Popover>
   )
 }

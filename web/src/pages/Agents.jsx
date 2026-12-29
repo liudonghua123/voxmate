@@ -1,10 +1,19 @@
-import React, { useEffect, useState } from 'react'
-import { Plus, Robot, Trash } from '@phosphor-icons/react'
+import React, { useEffect, useMemo, useState } from 'react'
+import { Plus, Trash } from '@phosphor-icons/react'
+import { Button } from '@astryxdesign/core/Button'
+import { Card } from '@astryxdesign/core/Card'
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
+import { HStack, VStack } from '@astryxdesign/core/Layout'
+import { Selector } from '@astryxdesign/core/Selector'
+import { Table } from '@astryxdesign/core/Table'
+import { Text } from '@astryxdesign/core/Text'
+import { TextArea } from '@astryxdesign/core/TextArea'
+import { TextInput } from '@astryxdesign/core/TextInput'
 import { api } from '../api.js'
 import { useApp } from '../App.jsx'
 import { useI18n } from '../i18n/index.jsx'
 import Panel from '../components/Panel.jsx'
-import { EmptyState, FieldError, Skeleton, Tag } from '../components/ui.jsx'
+import { EmptyState, PageHead, Skeleton, Tag } from '../components/ui.jsx'
 
 const EMPTY = {
   name: '', description: '', system_prompt: '', llm_model: '', voice: 'alloy',
@@ -48,70 +57,46 @@ export default function Agents() {
     setAgents(await api('/agents'))
   }
 
-  return (
-    <>
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">{t('ag.title')}</h1>
-          <p className="page-sub">{t('ag.sub')}</p>
-        </div>
-        <button className="btn btn-primary" onClick={() => { setEditing({ ...EMPTY }); setError('') }}>
-          <Plus size={16} />{t('ag.new')}
-        </button>
-      </div>
+  const columns = useMemo(() => [
+    { key: 'name', header: t('ag.colName'), renderCell: a => <Text weight="semibold">{a.name}</Text> },
+    { key: 'description', header: t('ag.colDescription'), renderCell: a => <Text color="secondary">{a.description || '—'}</Text> },
+    { key: 'llm_model', header: t('ag.colModel'), renderCell: a => <Text type="code" color="secondary">{a.llm_model || t('ag.serverDefault')}</Text> },
+    { key: 'voice', header: t('ag.colVoice'), renderCell: a => <Text color="secondary">{a.voice}</Text> },
+    { key: 'language', header: t('ag.colLanguage'), renderCell: a => <Tag tone="idle">{a.language}</Tag> },
+    {
+      key: 'actions', header: t('ag.colActions'), align: 'end',
+      renderCell: a => (
+        <HStack gap={1} justify="end">
+          <Button label={t('common.edit')} variant="ghost" size="sm" onClick={() => { setEditing({ ...a }); setError('') }} />
+          <Button label={t('common.deleteAria', { name: a.name })} variant="ghost" size="sm" isIconOnly icon={<Trash size={14} />} onClick={() => remove(a.id)} />
+        </HStack>
+      ),
+    },
+  ], [t])
 
-      <section className="card">
+  return (
+    <VStack gap={6}>
+      <PageHead
+        title={t('ag.title')}
+        subtitle={t('ag.sub')}
+        action={<Button label={t('ag.new')} variant="primary" icon={<Plus size={16} />} onClick={() => { setEditing({ ...EMPTY }); setError('') }} />}
+      />
+
+      <Card padding={5}>
         {!agents ? (
-          <div className="stack" style={{ gap: 14 }}>
+          <VStack gap={3}>
             {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} h={16} w={i % 2 ? '58%' : '40%'} />)}
-          </div>
+          </VStack>
         ) : agents.length === 0 ? (
           <EmptyState
-            icon={<Robot size={24} />}
             title={t('ag.emptyTitle')}
             text={t('ag.emptyText')}
-            action={
-              <button className="btn btn-primary" onClick={() => setEditing({ ...EMPTY })}>
-                <Plus size={16} />{t('ag.new')}
-              </button>
-            }
+            action={<Button label={t('ag.new')} variant="primary" icon={<Plus size={16} />} onClick={() => setEditing({ ...EMPTY })} />}
           />
         ) : (
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>{t('ag.colName')}</th><th>{t('ag.colDescription')}</th><th>{t('ag.colModel')}</th>
-                  <th>{t('ag.colVoice')}</th><th>{t('ag.colLanguage')}</th>
-                  <th style={{ textAlign: 'right' }}>{t('ag.colActions')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {agents.map(a => (
-                  <tr key={a.id}>
-                    <td style={{ fontWeight: 500 }}>{a.name}</td>
-                    <td className="dim">{a.description || '—'}</td>
-                    <td className="mono dim">{a.llm_model || t('ag.serverDefault')}</td>
-                    <td className="dim">{a.voice}</td>
-                    <td><Tag tone="idle">{a.language}</Tag></td>
-                    <td>
-                      <div className="actions">
-                        <button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ ...a }); setError('') }}>
-                          {t('common.edit')}
-                        </button>
-                        <button className="btn btn-ghost btn-sm" onClick={() => remove(a.id)}
-                          aria-label={t('common.deleteAria', { name: a.name })}>
-                          <Trash size={14} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Table data={agents} columns={columns} idKey="id" hasHover density="compact" />
         )}
-      </section>
+      </Card>
 
       {editing && (
         <Panel
@@ -119,61 +104,67 @@ export default function Agents() {
           onClose={() => setEditing(null)}
           footer={
             <>
-              <button className="btn btn-ghost" onClick={() => setEditing(null)}>{t('common.cancel')}</button>
-              <button className="btn btn-primary" onClick={save}>{t('common.save')}</button>
+              <Button label={t('common.cancel')} variant="ghost" onClick={() => setEditing(null)} />
+              <Button label={t('common.save')} variant="primary" onClick={save} />
             </>
           }
         >
-          <div className="field">
-            <label htmlFor="ag-name">{t('ag.name')}</label>
-            <input id="ag-name" className={`input${error ? ' input-invalid' : ''}`} value={editing.name}
-              onChange={e => setEditing({ ...editing, name: e.target.value })} />
-            <FieldError>{error}</FieldError>
-          </div>
-          <div className="field">
-            <label htmlFor="ag-desc">{t('ag.description')}</label>
-            <input id="ag-desc" className="input" value={editing.description || ''}
-              onChange={e => setEditing({ ...editing, description: e.target.value })} />
-          </div>
-          <div className="field">
-            <label htmlFor="ag-prompt">{t('ag.prompt')}</label>
-            <textarea id="ag-prompt" className="textarea" value={editing.system_prompt || ''}
-              onChange={e => setEditing({ ...editing, system_prompt: e.target.value })} />
-            <div className="help">{t('ag.promptHelp')}</div>
-          </div>
-          <div className="form-grid">
-            <div className="field">
-              <label htmlFor="ag-model">{t('ag.model')}</label>
-              <input id="ag-model" className="input mono" placeholder={t('ag.modelPlaceholder')} value={editing.llm_model || ''}
-                onChange={e => setEditing({ ...editing, llm_model: e.target.value })} />
-            </div>
-            <div className="field">
-              <label htmlFor="ag-voice">{t('ag.voice')}</label>
-              <select id="ag-voice" className="select" value={editing.voice}
-                onChange={e => setEditing({ ...editing, voice: e.target.value })}>
-                <option value="alloy">alloy</option>
-                <option value="nova">nova</option>
-                <option value="shimmer">shimmer</option>
-                <option value="xiaozhi">{t('ag.voiceXiaozhi')}</option>
-              </select>
-            </div>
-          </div>
-          <div className="field">
-            <label htmlFor="ag-lang">{t('ag.language')}</label>
-            <select id="ag-lang" className="select" value={editing.language}
-              onChange={e => setEditing({ ...editing, language: e.target.value })}>
-              <option value="zh-CN">中文</option>
-              <option value="en-US">English</option>
-              <option value="ja-JP">日本語</option>
-            </select>
-          </div>
-          <label className="checkbox">
-            <input type="checkbox" checked={!!editing.memory}
-              onChange={e => setEditing({ ...editing, memory: e.target.checked })} />
-            {t('ag.memory')}
-          </label>
+          <VStack gap={4}>
+            <TextInput
+              label={t('ag.name')}
+              value={editing.name || ''}
+              onChange={v => setEditing({ ...editing, name: v })}
+              status={error ? { type: 'error', message: error } : undefined}
+            />
+            <TextInput
+              label={t('ag.description')}
+              value={editing.description || ''}
+              onChange={v => setEditing({ ...editing, description: v })}
+            />
+            <TextArea
+              label={t('ag.prompt')}
+              description={t('ag.promptHelp')}
+              value={editing.system_prompt || ''}
+              onChange={v => setEditing({ ...editing, system_prompt: v })}
+              rows={5}
+            />
+            <HStack gap={3} wrap="wrap">
+              <TextInput
+                label={t('ag.model')}
+                placeholder={t('ag.modelPlaceholder')}
+                value={editing.llm_model || ''}
+                onChange={v => setEditing({ ...editing, llm_model: v })}
+              />
+              <Selector
+                label={t('ag.voice')}
+                value={editing.voice}
+                onChange={v => setEditing({ ...editing, voice: v || 'alloy' })}
+                options={[
+                  { value: 'alloy', label: 'alloy' },
+                  { value: 'nova', label: 'nova' },
+                  { value: 'shimmer', label: 'shimmer' },
+                  { value: 'xiaozhi', label: t('ag.voiceXiaozhi') },
+                ]}
+              />
+            </HStack>
+            <Selector
+              label={t('ag.language')}
+              value={editing.language}
+              onChange={v => setEditing({ ...editing, language: v || 'zh-CN' })}
+              options={[
+                { value: 'zh-CN', label: '中文' },
+                { value: 'en-US', label: 'English' },
+                { value: 'ja-JP', label: '日本語' },
+              ]}
+            />
+            <CheckboxInput
+              label={t('ag.memory')}
+              value={!!editing.memory}
+              onChange={checked => setEditing({ ...editing, memory: checked })}
+            />
+          </VStack>
         </Panel>
       )}
-    </>
+    </VStack>
   )
 }

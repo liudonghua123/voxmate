@@ -1,20 +1,20 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import {
-  ArrowsClockwise, Broadcast, Cpu, Microphone, PaperPlaneTilt, Plus,
-  Stop, Trash, WarningCircle, X,
-} from '@phosphor-icons/react'
+import { ArrowsClockwise, Microphone, PaperPlaneTilt, Plus, Stop, Trash, X } from '@phosphor-icons/react'
+import { Button } from '@astryxdesign/core/Button'
+import { Card } from '@astryxdesign/core/Card'
+import { Grid } from '@astryxdesign/core/Grid'
+import { HStack, VStack } from '@astryxdesign/core/Layout'
+import { SelectableCard } from '@astryxdesign/core/SelectableCard'
+import { SelectableCardGroup } from '@astryxdesign/core/SelectableCardGroup'
+import { Text } from '@astryxdesign/core/Text'
+import { TextInput } from '@astryxdesign/core/TextInput'
 import { api, getToken } from '../api.js'
 import { useApp } from '../App.jsx'
 import { useI18n } from '../i18n/index.jsx'
 import Panel from '../components/Panel.jsx'
-import { EmptyState, FieldError, Skeleton, Tag } from '../components/ui.jsx'
+import { EmptyState, PageHead, Skeleton } from '../components/ui.jsx'
 
 const EMPTY = { label: '', board: 'voxmate-sim', firmware: '1.0.0-sim' }
-
-const PHASE_TONE = {
-  online: 'live', activation: 'warn', boot: 'idle', connecting: 'warn',
-  offline: 'bad', stopped: 'idle',
-}
 
 export default function Simulator() {
   const { toast } = useApp()
@@ -22,7 +22,7 @@ export default function Simulator() {
   const [items, setItems] = useState(null)
   const [selected, setSelected] = useState(null)
   const [events, setEvents] = useState([])
-  const [creating, setCreating] = useState(null)
+  const [creating, setCreating] = useState(false)
   const [form, setForm] = useState(EMPTY)
   const [error, setError] = useState('')
   const [sayText, setSayText] = useState('')
@@ -88,7 +88,7 @@ export default function Simulator() {
     setError('')
     try {
       const created = await api('/simulator', { method: 'POST', body: form })
-      setCreating(null)
+      setCreating(false)
       setForm(EMPTY)
       toast(t('sim.created'))
       setSelected(created.id)
@@ -108,7 +108,7 @@ export default function Simulator() {
       }
       await refresh()
     } catch (err) {
-      toast(err.message)
+      toast(err.message, 'error')
     }
   }
 
@@ -123,158 +123,154 @@ export default function Simulator() {
   const active = items?.find(d => d.id === selected) || null
 
   return (
-    <>
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">{t('sim.title')}</h1>
-          <p className="page-sub">{t('sim.subtitle')}</p>
-        </div>
-        <button className="btn btn-primary" onClick={() => { setCreating(true); setForm(EMPTY); setError('') }}>
-          <Plus size={16} />{t('sim.create')}
-        </button>
-      </div>
+    <VStack gap={6}>
+      <PageHead
+        title={t('sim.title')}
+        subtitle={t('sim.subtitle')}
+        action={<Button label={t('sim.create')} variant="primary" icon={<Plus size={16} />} onClick={() => { setCreating(true); setForm(EMPTY); setError('') }} />}
+      />
 
-      <div className="two-col">
-        <section className="stack" style={{ gap: 12 }}>
+      <Grid columns={{ minWidth: 360, max: 2 }} gap={4}>
+        <VStack gap={3}>
           {!items ? (
-            <div className="card stack" style={{ gap: 12 }}>
-              {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} h={64} />)}
-            </div>
+            <Card padding={4}>
+              <VStack gap={3}>
+                {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} h={64} />)}
+              </VStack>
+            </Card>
           ) : items.length === 0 ? (
-            <div className="card">
+            <Card padding={4}>
               <EmptyState
-                icon={<Cpu size={24} />}
                 title={t('sim.emptyTitle')}
                 text={t('sim.emptyText')}
-                action={
-                  <button className="btn btn-primary" onClick={() => setCreating(true)}>
-                    <Plus size={16} />{t('sim.create')}
-                  </button>
-                }
+                action={<Button label={t('sim.create')} variant="primary" icon={<Plus size={16} />} onClick={() => setCreating(true)} />}
               />
-            </div>
-          ) : items.map(d => (
-            <button
-              key={d.id} type="button"
-              className={`sim-card${d.id === selected ? ' selected' : ''}`}
-              onClick={() => setSelected(d.id)}
-              aria-pressed={d.id === selected}
-            >
-              <div className="row" style={{ justifyContent: 'space-between', width: '100%' }}>
-                <div className="row" style={{ gap: 10 }}>
-                  <span className="sim-led" style={{ background: d.led.on ? d.led.color : 'var(--surface-3)' }} />
-                  <strong>{d.label}</strong>
-                </div>
-                <Tag tone={PHASE_TONE[d.phase] || 'idle'}>{t(`sim.phase.${d.phase}`) || d.phase}</Tag>
-              </div>
-              <div className="code" style={{ marginTop: 8 }}>{d.mac}</div>
-              {d.activation_code && (
-                <div className="sim-code">{t('sim.code')}: <span>{d.activation_code}</span></div>
-              )}
-              <div className="sim-metrics">
-                <span>{t('sim.volume')} <b>{d.volume}</b></span>
-                <span>{t('sim.framesIn')} <b>{d.framesIn}</b></span>
-                <span>{t('sim.framesOut')} <b>{d.framesOut}</b></span>
-                <span>{t('sim.toolsCalled')} <b>{d.toolsCalled}</b></span>
-                <span>{t('sim.pushes')} <b>{d.pushes}</b></span>
-              </div>
-              {d.display && <div className="sim-display">{d.display}</div>}
-            </button>
-          ))}
-        </section>
-
-        <section className="card sim-telemetry">
-          <div className="row" style={{ justifyContent: 'space-between' }}>
-            <div>
-              <div className="card-title">{t('sim.telemetry')}</div>
-              {active && <div className="card-note" style={{ marginTop: 2 }}>{active.label} · {active.mac}</div>}
-            </div>
-            {active && (
-              <button className="btn btn-ghost btn-sm" onClick={() => setEvents([])} aria-label={t('sim.clear')}>
-                <X size={14} />{t('sim.clear')}
-              </button>
-            )}
-          </div>
-
-          {!active ? (
-            <div className="empty-state" style={{ padding: '32px 0' }}>
-              <div className="empty-text">{t('sim.telemetryEmpty')}</div>
-            </div>
+            </Card>
           ) : (
-            <>
-              <div className="sim-log" ref={logRef}>
-                {events.length === 0 ? (
-                  <div className="card-note">—</div>
-                ) : events.map((ev, i) => (
-                  <div className="sim-log-row" key={i}>
-                    <span className="sim-log-time">{new Date(ev.ts).toLocaleTimeString()}</span>
-                    <span className="sim-log-kind">{ev.kind}</span>
-                    <span className="sim-log-msg">{ev.message}</span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="sim-controls">
-                <div className="row" style={{ gap: 8, width: '100%' }}>
-                  <input
-                    className="input" value={sayText} onChange={e => setSayText(e.target.value)}
-                    placeholder={t('sim.sayPlaceholder')}
-                    onKeyDown={e => { if (e.key === 'Enter' && sayText.trim()) command('say', sayText.trim()) }}
-                    aria-label={t('sim.say')}
-                  />
-                  <button className="btn btn-primary btn-sm" disabled={!sayText.trim()}
-                    onClick={() => command('say', sayText.trim())}>
-                    <PaperPlaneTilt size={15} />{t('sim.say')}
-                  </button>
-                </div>
-                <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                  <button className="btn btn-sm" onClick={() => command('wake')}>
-                    <Microphone size={14} />{t('sim.wake')}
-                  </button>
-                  <button className="btn btn-sm" onClick={() => command('abort')}>
-                    <Stop size={14} />{t('sim.abort')}
-                  </button>
-                  <button className="btn btn-sm" onClick={() => command('reboot')}>
-                    <ArrowsClockwise size={14} />{t('sim.reboot')}
-                  </button>
-                  <button className="btn btn-ghost btn-sm" onClick={remove}>
-                    <Trash size={14} />{t('sim.remove')}
-                  </button>
-                </div>
-              </div>
-            </>
+            <SelectableCardGroup
+              label={t('sim.title')}
+              isLabelHidden
+              orientation="vertical"
+              value={selected ? String(selected) : null}
+              onChange={v => setSelected(v ? Number(v) : null)}
+            >
+              {items.map(d => (
+                <SelectableCard key={d.id} value={String(d.id)} label={d.label} padding={4} width="100%">
+                  <VStack gap={2}>
+                    <HStack gap={2} justify="between" vAlign="center" wrap="wrap">
+                      <HStack gap={2} vAlign="center">
+                        <Text color="accent" weight="bold">{d.led.on ? '●' : '○'}</Text>
+                        <Text weight="semibold">{d.label}</Text>
+                      </HStack>
+                      <Text type="supporting" color="secondary">{t(`sim.phase.${d.phase}`) || d.phase}</Text>
+                    </HStack>
+                    <Text type="code" color="secondary">{d.mac}</Text>
+                    {d.activation_code && (
+                      <Text type="supporting">{t('sim.code')}: {d.activation_code}</Text>
+                    )}
+                    <HStack gap={3} wrap="wrap">
+                      <Text type="supporting" color="secondary">{t('sim.volume')} <Text weight="semibold">{d.volume}</Text></Text>
+                      <Text type="supporting" color="secondary">{t('sim.framesIn')} <Text weight="semibold">{d.framesIn}</Text></Text>
+                      <Text type="supporting" color="secondary">{t('sim.framesOut')} <Text weight="semibold">{d.framesOut}</Text></Text>
+                      <Text type="supporting" color="secondary">{t('sim.toolsCalled')} <Text weight="semibold">{d.toolsCalled}</Text></Text>
+                      <Text type="supporting" color="secondary">{t('sim.pushes')} <Text weight="semibold">{d.pushes}</Text></Text>
+                    </HStack>
+                    {d.display && <Text type="supporting">{d.display}</Text>}
+                  </VStack>
+                </SelectableCard>
+              ))}
+            </SelectableCardGroup>
           )}
-        </section>
-      </div>
+        </VStack>
+
+        <Card padding={5}>
+          <VStack gap={4}>
+            <HStack gap={3} justify="between" vAlign="start">
+              <VStack gap={1}>
+                <Text weight="semibold" size="lg">{t('sim.telemetry')}</Text>
+                {active && <Text type="supporting" color="secondary">{active.label} · {active.mac}</Text>}
+              </VStack>
+              {active && (
+                <Button label={t('sim.clear')} variant="ghost" size="sm" isIconOnly icon={<X size={14} />} onClick={() => setEvents([])} />
+              )}
+            </HStack>
+
+            {!active ? (
+              <Text type="body" color="secondary">{t('sim.telemetryEmpty')}</Text>
+            ) : (
+              <>
+                <VStack ref={logRef} gap={1} isScrollable height={320} padding={3} width="100%">
+                  {events.length === 0 ? (
+                    <Text type="supporting" color="secondary">—</Text>
+                  ) : events.map((ev, i) => (
+                    <HStack key={i} gap={2} wrap="nowrap">
+                      <Text type="code" color="secondary">{new Date(ev.ts).toLocaleTimeString()}</Text>
+                      <Text type="code" weight="semibold">{ev.kind}</Text>
+                      <Text type="code">{ev.message}</Text>
+                    </HStack>
+                  ))}
+                </VStack>
+
+                <VStack gap={3}>
+                  <HStack gap={2} width="100%" wrap="nowrap">
+                    <TextInput
+                      label={t('sim.say')}
+                      isLabelHidden
+                      placeholder={t('sim.sayPlaceholder')}
+                      value={sayText}
+                      onChange={setSayText}
+                      onEnter={() => { if (sayText.trim()) command('say', sayText.trim()) }}
+                      width="100%"
+                    />
+                    <Button
+                      label={t('sim.say')}
+                      variant="primary"
+                      size="sm"
+                      icon={<PaperPlaneTilt size={15} />}
+                      isDisabled={!sayText.trim()}
+                      onClick={() => command('say', sayText.trim())}
+                    />
+                  </HStack>
+                  <HStack gap={2} wrap="wrap">
+                    <Button label={t('sim.wake')} size="sm" icon={<Microphone size={14} />} onClick={() => command('wake')} />
+                    <Button label={t('sim.abort')} size="sm" icon={<Stop size={14} />} onClick={() => command('abort')} />
+                    <Button label={t('sim.reboot')} size="sm" icon={<ArrowsClockwise size={14} />} onClick={() => command('reboot')} />
+                    <Button label={t('sim.remove')} variant="ghost" size="sm" icon={<Trash size={14} />} onClick={remove} />
+                  </HStack>
+                </VStack>
+              </>
+            )}
+          </VStack>
+        </Card>
+      </Grid>
 
       {creating && (
-        <Panel title={t('sim.createTitle')} description={t('sim.createDesc')} onClose={() => setCreating(null)}>
-          <div className="stack" style={{ gap: 14 }}>
-            <label className="field">
-              <span className="field-label">{t('sim.label')}</span>
-              <input className="input" value={form.label} onChange={e => setForm({ ...form, label: e.target.value })}
-                placeholder={t('sim.labelPlaceholder')} />
-            </label>
-            <label className="field">
-              <span className="field-label">{t('sim.board')}</span>
-              <input className="input" value={form.board} onChange={e => setForm({ ...form, board: e.target.value })} />
-            </label>
-            <label className="field">
-              <span className="field-label">{t('sim.version')}</span>
-              <input className="input" value={form.firmware} onChange={e => setForm({ ...form, firmware: e.target.value })} />
-            </label>
-            <FieldError>{error}</FieldError>
-            <div className="row" style={{ gap: 8 }}>
-              <button className="btn btn-primary" onClick={create}>
-                <Broadcast size={15} />{t('sim.create')}
-              </button>
-              <button className="btn" onClick={() => setCreating(null)}>
-                <WarningCircle size={15} />{t('common.cancel')}
-              </button>
-            </div>
-          </div>
+        <Panel title={t('sim.createTitle')} description={t('sim.createDesc')} onClose={() => setCreating(false)}>
+          <VStack gap={4}>
+            <TextInput
+              label={t('sim.label')}
+              placeholder={t('sim.labelPlaceholder')}
+              value={form.label}
+              onChange={v => setForm({ ...form, label: v })}
+            />
+            <TextInput
+              label={t('sim.board')}
+              value={form.board}
+              onChange={v => setForm({ ...form, board: v })}
+            />
+            <TextInput
+              label={t('sim.version')}
+              value={form.firmware}
+              onChange={v => setForm({ ...form, firmware: v })}
+            />
+            {error && <Text type="supporting" color="secondary">{error}</Text>}
+            <HStack gap={2}>
+              <Button label={t('sim.create')} variant="primary" onClick={create} />
+              <Button label={t('common.cancel')} variant="secondary" onClick={() => setCreating(false)} />
+            </HStack>
+          </VStack>
         </Panel>
       )}
-    </>
+    </VStack>
   )
 }

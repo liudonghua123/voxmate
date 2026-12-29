@@ -1,9 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Broadcast, PaperPlaneTilt } from '@phosphor-icons/react'
+import { PaperPlaneTilt } from '@phosphor-icons/react'
+import { Badge } from '@astryxdesign/core/Badge'
+import { Button } from '@astryxdesign/core/Button'
+import { Card } from '@astryxdesign/core/Card'
+import { Grid } from '@astryxdesign/core/Grid'
+import { VStack } from '@astryxdesign/core/Layout'
+import { Table } from '@astryxdesign/core/Table'
+import { Text } from '@astryxdesign/core/Text'
+import { TextArea } from '@astryxdesign/core/TextArea'
 import { api } from '../api.js'
 import { useApp } from '../App.jsx'
 import { useI18n } from '../i18n/index.jsx'
-import { EmptyState, FieldError, Segmented, Skeleton, Tag } from '../components/ui.jsx'
+import { EmptyState, PageHead, Segmented, Skeleton } from '../components/ui.jsx'
 import DevicePicker from '../components/DevicePicker.jsx'
 
 export default function Push() {
@@ -85,94 +93,79 @@ export default function Push() {
   const online = (devices || []).filter(d => d.online).length
   const nameOf = id => (devices || []).find(d => d.id === id)?.name || `#${id}`
 
+  const columns = useMemo(() => [
+    { key: 'type', header: t('ps.colType'), renderCell: m => <Badge variant="neutral" label={m.type} /> },
+    { key: 'target', header: t('ps.colTarget'), renderCell: m => <Text type="supporting" color="secondary">{m.device_id ? nameOf(m.device_id) : t('ps.broadcast')}</Text> },
+    { key: 'payload', header: t('ps.colContent'), renderCell: m => <Text type="code" maxLines={1} color="secondary">{m.payload}</Text> },
+    {
+      key: 'status', header: t('ps.colStatus'),
+      renderCell: m => m.status === 'delivered'
+        ? <Badge variant="success" label={t('ps.statusDelivered')} />
+        : <Badge variant="warning" label={t('ps.statusPending')} />,
+    },
+  ], [t, devices])
+
   return (
-    <>
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">{t('ps.title')}</h1>
-          <p className="page-sub">{t('ps.sub')}</p>
-        </div>
-        <span className="card-note">{t('ps.onlineCount', { n: online })}</span>
-      </div>
+    <VStack gap={6}>
+      <PageHead
+        title={t('ps.title')}
+        subtitle={t('ps.sub')}
+        note={t('ps.onlineCount', { n: online })}
+      />
 
-      <div className="two-col">
-        <form className="card" onSubmit={send}>
-          <div className="card-head">
-            <h2 className="card-title">{t('ps.targetTitle')}</h2>
-          </div>
+      <Grid columns={{ minWidth: 380, max: 2 }} gap={4}>
+        <form onSubmit={send}>
+          <Card padding={5}>
+            <VStack gap={4}>
+              <Text weight="semibold" size="lg">{t('ps.targetTitle')}</Text>
+              {!devices ? <Skeleton h={44} /> : (
+                <DevicePicker devices={devices} value={targets} onChange={setTargets} />
+              )}
 
-          <div style={{ marginBottom: 0 }}>
-            {!devices ? (
-              <Skeleton h={44} r={8} />
-            ) : (
-              <DevicePicker devices={devices} value={targets} onChange={setTargets} />
-            )}
-          </div>
+              <Text weight="semibold" size="lg">{t('ps.typeTitle')}</Text>
+              <Segmented value={type} onChange={changeType} options={types.map(x => ({ value: x.value, label: x.label }))} />
 
-          <div className="card-head" style={{ marginTop: 28 }}>
-            <h2 className="card-title">{t('ps.typeTitle')}</h2>
-          </div>
-          <Segmented value={type} onChange={changeType} options={types.map(x => ({ value: x.value, label: x.label }))} />
+              <TextArea
+                label={t('ps.payloadLabel')}
+                value={payload}
+                onChange={v => { setPayload(v); setError('') }}
+                status={error ? { type: 'error', message: error } : undefined}
+                rows={5}
+              />
 
-          <div className="field" style={{ marginTop: 20 }}>
-            <label htmlFor="payload">{t('ps.payloadLabel')}</label>
-            <textarea id="payload" className={`textarea mono${error ? ' input-invalid' : ''}`}
-              value={payload} onChange={e => { setPayload(e.target.value); setError('') }} />
-            <FieldError>{error}</FieldError>
-          </div>
-
-          <button className="btn btn-primary" style={{ width: '100%' }} disabled={sending}>
-            <PaperPlaneTilt size={16} weight="fill" />
-            {sending ? t('ps.sending')
-              : targets.length > 1 ? t('ps.sendToCount', { n: targets.length })
-              : targets.length === 1 ? t('ps.sendTo', { id: targets[0] })
-              : t('ps.broadcastAction')}
-          </button>
+              <Button
+                type="submit"
+                variant="primary"
+                width="100%"
+                isLoading={sending}
+                icon={<PaperPlaneTilt size={16} weight="fill" />}
+                label={sending ? t('ps.sending')
+                  : targets.length > 1 ? t('ps.sendToCount', { n: targets.length })
+                  : targets.length === 1 ? t('ps.sendTo', { id: targets[0] })
+                  : t('ps.broadcastAction')}
+              />
+            </VStack>
+          </Card>
         </form>
 
-        <section className="card">
-          <div className="card-head">
-            <h2 className="card-title">{t('ps.historyTitle')}</h2>
-            <span className="card-note">{t('ps.historyNote')}</span>
-          </div>
-          {!history ? (
-            <div className="stack" style={{ gap: 12 }}>
-              {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} h={14} w={i % 2 ? '70%' : '50%'} />)}
-            </div>
-          ) : history.length === 0 ? (
-            <EmptyState
-              icon={<Broadcast size={24} />}
-              title={t('ps.emptyTitle')}
-              text={t('ps.emptyText')}
-            />
-          ) : (
-            <div className="table-wrap">
-              <table className="table table-compact">
-                <thead>
-                  <tr>
-                    <th>{t('ps.colType')}</th><th>{t('ps.colTarget')}</th>
-                    <th>{t('ps.colContent')}</th><th>{t('ps.colStatus')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {history.map(m => (
-                    <tr key={m.id}>
-                      <td><Tag tone="idle">{m.type}</Tag></td>
-                      <td className="dim">{m.device_id ? nameOf(m.device_id) : t('ps.broadcast')}</td>
-                      <td className="mono dim" style={{ maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {m.payload}
-                      </td>
-                      <td>{m.status === 'delivered'
-                        ? <Tag tone="live">{t('ps.statusDelivered')}</Tag>
-                        : <Tag tone="warn">{t('ps.statusPending')}</Tag>}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      </div>
-    </>
+        <Card padding={5}>
+          <VStack gap={4}>
+            <VStack gap={1}>
+              <Text weight="semibold" size="lg">{t('ps.historyTitle')}</Text>
+              <Text type="supporting" color="secondary">{t('ps.historyNote')}</Text>
+            </VStack>
+            {!history ? (
+              <VStack gap={3}>
+                {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} h={14} w={i % 2 ? '70%' : '50%'} />)}
+              </VStack>
+            ) : history.length === 0 ? (
+              <EmptyState title={t('ps.emptyTitle')} text={t('ps.emptyText')} />
+            ) : (
+              <Table data={history} columns={columns} idKey="id" density="compact" hasHover />
+            )}
+          </VStack>
+        </Card>
+      </Grid>
+    </VStack>
   )
 }

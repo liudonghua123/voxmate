@@ -1,12 +1,18 @@
-import React, { useEffect, useState } from 'react'
-import {
-  ChatCircleText, DeviceMobile, LinkSimple, PencilSimple, Plus, Trash, WarningCircle,
-} from '@phosphor-icons/react'
+import React, { useEffect, useMemo, useState } from 'react'
+import { ChatCircleText, PencilSimple, Trash } from '@phosphor-icons/react'
+import { AlertDialog } from '@astryxdesign/core/AlertDialog'
+import { Button } from '@astryxdesign/core/Button'
+import { Card } from '@astryxdesign/core/Card'
+import { HStack, VStack } from '@astryxdesign/core/Layout'
+import { Selector } from '@astryxdesign/core/Selector'
+import { Table } from '@astryxdesign/core/Table'
+import { Text } from '@astryxdesign/core/Text'
+import { TextInput } from '@astryxdesign/core/TextInput'
 import { api } from '../api.js'
 import { useApp } from '../App.jsx'
 import { useI18n } from '../i18n/index.jsx'
 import Panel from '../components/Panel.jsx'
-import { EmptyState, FieldError, LiveBadge, Skeleton, Tag } from '../components/ui.jsx'
+import { EmptyState, LiveBadge, PageHead, Skeleton, Tag } from '../components/ui.jsx'
 
 export default function Devices() {
   const { toast } = useApp()
@@ -70,99 +76,71 @@ export default function Devices() {
     setConvs({ id, items: items.reverse() })
   }
 
+  const columns = useMemo(() => [
+    { key: 'online', header: t('dev.colStatus'), renderCell: d => <LiveBadge online={d.online} /> },
+    { key: 'name', header: t('dev.colName'), renderCell: d => <Text weight="semibold">{d.name}</Text> },
+    { key: 'mac', header: t('dev.colMac'), renderCell: d => <Text type="code" color="secondary" textWrap="nowrap">{d.mac}</Text> },
+    { key: 'board', header: t('dev.colBoard'), renderCell: d => <Text color="secondary">{d.board || '—'}</Text> },
+    { key: 'firmware', header: t('dev.colFirmware'), renderCell: d => <Text type="code" color="secondary">{d.firmware || '—'}</Text> },
+    { key: 'agent', header: t('dev.colAgent'), renderCell: d => d.agent?.name ? <Text>{d.agent.name}</Text> : <Text color="secondary">{t('common.unbound')}</Text> },
+    { key: 'last_seen', header: t('dev.colLastSeen'), renderCell: d => <Text type="supporting" color="secondary">{d.last_seen_at ? new Date(d.last_seen_at).toLocaleString(dateLocale) : '—'}</Text> },
+    {
+      key: 'actions', header: t('dev.colActions'), align: 'end',
+      renderCell: d => (
+        <HStack gap={1} justify="end">
+          <Button label={t('common.edit')} variant="ghost" size="sm" icon={<PencilSimple size={14} />} onClick={() => setEditing({ ...d })} />
+          <Button label={t('dev.chat')} variant="ghost" size="sm" icon={<ChatCircleText size={14} />} onClick={() => openConversations(d.id)} />
+          <Button label={t('common.deleteAria', { name: d.name })} variant="ghost" size="sm" isIconOnly icon={<Trash size={14} />} onClick={() => setPendingDelete(d)} />
+        </HStack>
+      ),
+    },
+  ], [t, dateLocale])
+
   return (
-    <>
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">{t('dev.title')}</h1>
-          <p className="page-sub">{t('dev.sub')}</p>
-        </div>
-        <span className="card-note">
-          {devices ? t('dev.count', { n: devices.length }) : t('common.loading')}
-        </span>
-      </div>
+    <VStack gap={6}>
+      <PageHead
+        title={t('dev.title')}
+        subtitle={t('dev.sub')}
+        note={devices ? t('dev.count', { n: devices.length }) : t('common.loading')}
+      />
 
-      <section className="card" style={{ marginBottom: 24 }}>
-        <div className="card-head">
-          <h2 className="card-title">{t('dev.bindTitle')}</h2>
-          <span className="card-note">{t('dev.bindNote')}</span>
-        </div>
-        <form onSubmit={bind} className="row wrap" style={{ gap: 12, alignItems: 'flex-start' }}>
-          <div style={{ flex: '0 1 220px' }}>
-            <input
-              className={`input mono${bindError ? ' input-invalid' : ''}`}
-              value={code} inputMode="numeric" maxLength={6}
-              placeholder={t('dev.codePlaceholder')}
-              aria-label={t('dev.codeLabel')}
-              onChange={e => { setCode(e.target.value.replace(/\D/g, '')); setBindError('') }}
-            />
-            <FieldError>{bindError}</FieldError>
-          </div>
-          <button className="btn btn-primary" disabled={code.length !== 6}>
-            <LinkSimple size={16} />{t('dev.bind')}
-          </button>
-        </form>
-      </section>
+      <Card padding={5}>
+        <VStack gap={4}>
+          <VStack gap={1}>
+            <Text weight="semibold" size="lg">{t('dev.bindTitle')}</Text>
+            <Text type="supporting" color="secondary">{t('dev.bindNote')}</Text>
+          </VStack>
+          <form onSubmit={bind}>
+            <HStack gap={3} vAlign="start" wrap="wrap">
+              <TextInput
+                label={t('dev.codeLabel')}
+                value={code}
+                inputMode="numeric"
+                placeholder={t('dev.codePlaceholder')}
+                onChange={v => { setCode(v.replace(/\D/g, '')); setBindError('') }}
+                status={bindError ? { type: 'error', message: bindError } : undefined}
+                width={220}
+              />
+              <Button label={t('dev.bind')} type="submit" variant="primary" isDisabled={code.length !== 6} />
+            </HStack>
+          </form>
+        </VStack>
+      </Card>
 
-      <section className="card">
-        <div className="card-head">
-          <h2 className="card-title">{t('dev.listTitle')}</h2>
-        </div>
-
-        {!devices ? (
-          <div className="stack" style={{ gap: 14 }}>
-            {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} h={16} w={i % 2 ? '62%' : '48%'} />)}
-          </div>
-        ) : devices.length === 0 ? (
-          <EmptyState
-            icon={<DeviceMobile size={24} />}
-            title={t('dev.emptyTitle')}
-            text={t('dev.emptyText')}
-          />
-        ) : (
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>{t('dev.colStatus')}</th><th>{t('dev.colName')}</th><th>{t('dev.colMac')}</th>
-                  <th>{t('dev.colBoard')}</th><th>{t('dev.colFirmware')}</th>
-                  <th>{t('dev.colAgent')}</th><th>{t('dev.colLastSeen')}</th>
-                  <th style={{ textAlign: 'right' }}>{t('dev.colActions')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {devices.map(d => (
-                  <tr key={d.id}>
-                    <td><LiveBadge online={d.online} /></td>
-                    <td style={{ fontWeight: 500 }}>{d.name}</td>
-                    <td className="mono dim">{d.mac}</td>
-                    <td className="dim">{d.board || '—'}</td>
-                    <td className="mono dim">{d.firmware || '—'}</td>
-                    <td>{d.agent?.name || <span className="dim">{t('common.unbound')}</span>}</td>
-                    <td className="dim">
-                      {d.last_seen_at ? new Date(d.last_seen_at).toLocaleString(dateLocale) : '—'}
-                    </td>
-                    <td>
-                      <div className="actions">
-                        <button className="btn btn-ghost btn-sm" onClick={() => setEditing({ ...d })}>
-                          <PencilSimple size={14} />{t('common.edit')}
-                        </button>
-                        <button className="btn btn-ghost btn-sm" onClick={() => openConversations(d.id)}>
-                          <ChatCircleText size={14} />{t('dev.chat')}
-                        </button>
-                        <button className="btn btn-ghost btn-sm" onClick={() => setPendingDelete(d)}
-                          aria-label={t('common.deleteAria', { name: d.name })}>
-                          <Trash size={14} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+      <Card padding={5}>
+        <VStack gap={4}>
+          <Text weight="semibold" size="lg">{t('dev.listTitle')}</Text>
+          {!devices ? (
+            <VStack gap={3}>
+              {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} h={16} w={i % 2 ? '62%' : '48%'} />)}
+            </VStack>
+          ) : devices.length === 0 ? (
+            <EmptyState title={t('dev.emptyTitle')} text={t('dev.emptyText')} />
+          ) : (
+            <Table data={devices} columns={columns} idKey="id" hasHover density="compact" textOverflow="truncate" />
+          )}
+        </VStack>
+      </Card>
 
       {editing && (
         <Panel
@@ -171,69 +149,61 @@ export default function Devices() {
           onClose={() => setEditing(null)}
           footer={
             <>
-              <button className="btn btn-ghost" onClick={() => setEditing(null)}>{t('common.cancel')}</button>
-              <button className="btn btn-primary" onClick={saveEdit}>{t('common.save')}</button>
+              <Button label={t('common.cancel')} variant="ghost" onClick={() => setEditing(null)} />
+              <Button label={t('common.save')} variant="primary" onClick={saveEdit} />
             </>
           }
         >
           <form onSubmit={saveEdit}>
-            <div className="field">
-              <label htmlFor="dev-name">{t('dev.editName')}</label>
-              <input id="dev-name" className="input" value={editing.name}
-                onChange={e => setEditing({ ...editing, name: e.target.value })} />
-            </div>
-            <div className="field">
-              <label htmlFor="dev-agent">{t('dev.editAgent')}</label>
-              <select id="dev-agent" className="select" value={editing.agent_id || ''}
-                onChange={e => setEditing({ ...editing, agent_id: e.target.value ? Number(e.target.value) : null })}>
-                <option value="">{t('common.unbound')}</option>
-                {agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-              </select>
-              <div className="help">{t('dev.editAgentHelp')}</div>
-            </div>
+            <VStack gap={4}>
+              <TextInput
+                label={t('dev.editName')}
+                value={editing.name || ''}
+                onChange={v => setEditing({ ...editing, name: v })}
+              />
+              <Selector
+                label={t('dev.editAgent')}
+                description={t('dev.editAgentHelp')}
+                value={editing.agent_id ? String(editing.agent_id) : ''}
+                onChange={v => setEditing({ ...editing, agent_id: v ? Number(v) : null })}
+                options={[
+                  { value: '', label: t('common.unbound') },
+                  ...agents.map(a => ({ value: String(a.id), label: a.name })),
+                ]}
+              />
+            </VStack>
           </form>
         </Panel>
       )}
 
-      {pendingDelete && (
-        <Panel
-          title={t('dev.deleteTitle')}
-          onClose={() => setPendingDelete(null)}
-          footer={
-            <>
-              <button className="btn btn-ghost" onClick={() => setPendingDelete(null)}>{t('common.cancel')}</button>
-              <button className="btn btn-danger" onClick={doDelete}>{t('dev.deleteConfirm')}</button>
-            </>
-          }
-        >
-          <div className="notice notice-warn">
-            <WarningCircle size={16} weight="fill" />
-            {t('dev.deleteWarn')}
-          </div>
-          <p className="dim" style={{ marginTop: 12 }}>
-            {pendingDelete.name} · <span className="mono">{pendingDelete.mac}</span>
-          </p>
-        </Panel>
-      )}
+      <AlertDialog
+        isOpen={!!pendingDelete}
+        onOpenChange={open => { if (!open) setPendingDelete(null) }}
+        title={t('dev.deleteTitle')}
+        description={pendingDelete ? `${t('dev.deleteWarn')} · ${pendingDelete.name} (${pendingDelete.mac})` : ''}
+        actionLabel={t('dev.deleteConfirm')}
+        cancelLabel={t('common.cancel')}
+        onAction={doDelete}
+      />
 
       {convs && (
         <Panel title={t('dev.convTitle')} description={t('dev.convCount', { n: convs.items.length })} onClose={() => setConvs(null)}>
           {convs.items.length === 0 ? (
-            <p className="dim">{t('dev.convEmpty')}</p>
+            <Text color="secondary">{t('dev.convEmpty')}</Text>
           ) : (
-            <div className="stack" style={{ gap: 16 }}>
+            <VStack gap={4}>
               {convs.items.map(m => (
-                <div key={m.id}>
+                <VStack key={m.id} gap={1}>
                   <Tag tone={m.role === 'user' ? 'idle' : 'live'}>
                     {m.role === 'user' ? t('dev.roleUser') : t('dev.roleAssistant')}
                   </Tag>
-                  <div style={{ marginTop: 6, lineHeight: '22px' }}>{m.content}</div>
-                </div>
+                  <Text>{m.content}</Text>
+                </VStack>
               ))}
-            </div>
+            </VStack>
           )}
         </Panel>
       )}
-    </>
+    </VStack>
   )
 }

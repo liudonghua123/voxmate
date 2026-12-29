@@ -1,33 +1,40 @@
-import React, { useEffect } from 'react'
+import React from 'react'
 import { X } from '@phosphor-icons/react'
+import { Button } from '@astryxdesign/core/Button'
+import { Drawer } from '@astryxdesign/core/Drawer'
+import { HStack, VStack } from '@astryxdesign/core/Layout'
+import { Heading, Text } from '@astryxdesign/core/Text'
 import { useI18n } from '../i18n/index.jsx'
 
-/** Slide-over panel: replaces modal dialogs for editing flows. */
+/** Slide-over panel built on Astryx Drawer, used for editing flows. */
 export default function Panel({ title, description, onClose, children, footer }) {
   const { t } = useI18n()
-
-  useEffect(() => {
-    function onKey(e) { if (e.key === 'Escape') onClose() }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
-
   return (
-    <>
-      <div className="scrim" onClick={onClose} aria-hidden="true" />
-      <aside className="panel" role="dialog" aria-modal="true" aria-label={title}>
-        <div className="panel-head">
-          <div>
-            <div className="panel-title">{title}</div>
-            {description && <div className="card-note" style={{ marginTop: 4 }}>{description}</div>}
-          </div>
-          <button className="btn btn-ghost btn-sm" onClick={onClose} aria-label={t('shell.close')}>
-            <X size={16} />
-          </button>
-        </div>
-        <div className="panel-body">{children}</div>
-        {footer && <div className="panel-foot">{footer}</div>}
-      </aside>
-    </>
+    <Drawer
+      isOpen
+      onOpenChange={open => { if (!open) onClose() }}
+      label={title}
+      width={460}
+      padding={5}
+    >
+      <VStack gap={4}>
+        <HStack gap={3} justify="between" vAlign="start">
+          <VStack gap={1}>
+            <Heading level={3}>{title}</Heading>
+            {description && <Text type="supporting" color="secondary">{description}</Text>}
+          </VStack>
+          <Button
+            label={t('shell.close')}
+            variant="ghost"
+            size="sm"
+            isIconOnly
+            icon={<X size={16} />}
+            onClick={onClose}
+          />
+        </HStack>
+        <VStack gap={4}>{children}</VStack>
+        {footer && <HStack gap={2} justify="end">{footer}</HStack>}
+      </VStack>
+    </Drawer>
   )
 }
