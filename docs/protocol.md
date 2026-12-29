@@ -14,13 +14,40 @@ live in `server/internal/protocol/protocol.go`. For the upstream spec see
 | `POST /mcp` | agent → server | MCP streamable-HTTP (X-API-Key auth) |
 | `/api/v1/*` | console → server | admin REST API (JWT) |
 
+## OTA bootstrap (upstream version-2 layout)
+
+`POST /xiaozhi/ota/` requires `Device-Id` (MAC) and `Client-Id` (persistent
+UUID v4). VoxMate also records `User-Agent` (`BOARD_NAME/version`, used as a
+fallback for board/version), `Accept-Language`, `Activation-Version` and
+`Serial-Number`. The v2 body may carry `chip_model_name`, `flash_size`,
+`partition_table`, `ota.label`, `board.type/name/manufacturer`,
+`application.elf_sha256/idf_version` and `protocol.features`; all of them are
+persisted on the device record and used for firmware matching and capability
+negotiation. See [esp32-firmware-config.md](esp32-firmware-config.md) for the
+full upstream configuration analysis.
+
+The response **omits `mqtt`** so upstream firmware selects WebSocket. It
+contains `websocket` (url/token), `server_time` (timestamp + timezone_offset),
+`firmware` (version/url, optional `force: 1`) and, while unbound, `activation`
+(code/message/challenge).
+
+`POST /xiaozhi/ota/activate` returns `202` while pending and `200` once bound.
+With `Activation-Version: 2` the body is
+`{algorithm, serial_number, challenge, hmac}`; VoxMate validates the format
+and challenge, records the proof, and — when `VOXMATE_ACTIVATION_HMAC_KEY` is
+set — verifies
+`HMAC-SHA256(key=SHA256("<key>:<serial>"), msg=challenge)` as 64 lowercase hex.
+The proof never self-activates a device; console binding is still required.
+
 ## WebSocket session lifecycle
 
 1. Handshake headers: `Authorization: Bearer <token>`, `Device-Id`, `Client-Id`,
    optional `Protocol-Version`.
 2. Device → `hello` (version, features, audio_params).
-3. Server → `hello` with `session_id` and downstream audio params
-   (24 kHz Opus by default).
+3. Server → `hello` with `session_id`, `features: {"mcp":true,"mcp_20260728":true}`
+   and downstream audio params (24 kHz Opus by default).
+   If hello omits features, the capability map stored from the OTA request
+   (`protocol.features`) is used.
 4. Device → `listen.start` / `listen.detect` then streams binary Opus frames.
 5. Device → `listen.stop` → server runs ASR/LLM/TTS:
    - Server → `stt` (transcript)
@@ -31,8 +58,11 @@ live in `server/internal/protocol/protocol.go`. For the upstream spec see
 
 All MCP traffic rides `type:"mcp"` text frames with a JSON-RPC 2.0 payload.
 
-- `tools/list` — server asks the device after `hello` when
-  `"features": {"mcp": true}`.
+- `server/discover` — modern firmware (`features.mcp_20260728`) gets a bounded
+  discovery request carrying `params._meta` (protocolVersion `2026-07-28`).
+  A `-32601` answer or a timeout falls back to the legacy request format.
+- `tools/list` — catalog prefetch after hello (modern requests carry
+  `params._meta`); the device's answer caches its advertised tools.
 - `tools/call` — server → device, answered with a JSON-RPC `result`.
 
 Cloud tools (DB-defined, HTTP-proxied or builtin) and device tools are merged

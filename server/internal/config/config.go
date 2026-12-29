@@ -15,6 +15,11 @@ type Config struct {
 	DeviceToken   string // shared device access token (Bearer) for ws handshake
 	DataDir       string
 
+	// ActivationHMACKey enables strict verification of the upstream v2
+	// serial-number activation proof. Empty = record the proof but accept it
+	// (no provisioning policy configured).
+	ActivationHMACKey string
+
 	// LLM provider (OpenAI-compatible chat completions)
 	LLMBaseURL string
 	LLMAPIKey  string
@@ -52,6 +57,8 @@ func Load() *Config {
 		BaseURL:       getenv("VOXMATE_BASE_URL", "http://localhost:8080"),
 		DeviceToken:   getenv("VOXMATE_DEVICE_TOKEN", "dev-device-token"),
 		DataDir:       getenv("VOXMATE_DATA_DIR", "data"),
+
+		ActivationHMACKey: getenv("VOXMATE_ACTIVATION_HMAC_KEY", ""),
 
 		LLMBaseURL: getenv("VOXMATE_LLM_BASE_URL", "https://api.openai.com/v1"),
 		LLMAPIKey:  getenv("VOXMATE_LLM_API_KEY", ""),

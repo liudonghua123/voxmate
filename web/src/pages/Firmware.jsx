@@ -13,7 +13,16 @@ import { useI18n } from '../i18n/index.jsx'
 import Panel from '../components/Panel.jsx'
 import { EmptyState, PageHead, Skeleton, Tag } from '../components/ui.jsx'
 
-const EMPTY = { board: '', version: '', url: '', force: false }
+const EMPTY = { board: '', version: '', url: '', force: false, chip: '', boardName: '', flashMb: '', appMb: '' }
+
+const mb = bytes => bytes ? (bytes / 1024 / 1024).toFixed(bytes % (1024 * 1024) ? 1 : 0) : ''
+const bytes = value => Math.round(Number(value || 0) * 1024 * 1024) || 0
+const constraints = f => [
+  f.chip,
+  f.board_name,
+  f.flash_size ? `${mb(f.flash_size)} MB flash` : '',
+  f.app_size ? `<= ${mb(f.app_size)} MB image` : '',
+].filter(Boolean).join(' · ')
 
 export default function Firmware() {
   const { toast } = useApp()
@@ -33,7 +42,19 @@ export default function Firmware() {
       return
     }
     try {
-      await api('/firmware', { method: 'POST', body: editing })
+      await api('/firmware', {
+        method: 'POST',
+        body: {
+          board: editing.board.trim(),
+          version: editing.version.trim(),
+          url: editing.url.trim(),
+          force: !!editing.force,
+          chip: (editing.chip || '').trim(),
+          board_name: (editing.boardName || '').trim(),
+          flash_size: bytes(editing.flashMb),
+          app_size: bytes(editing.appMb),
+        },
+      })
       setEditing(null)
       toast(t('fw.published'))
       setItems(await api('/firmware'))
@@ -55,6 +76,10 @@ export default function Firmware() {
     {
       key: 'policy', header: t('fw.colPolicy'),
       renderCell: f => f.force ? <Tag tone="warn">{t('fw.force')}</Tag> : <Tag tone="idle">{t('fw.newerOnly')}</Tag>,
+    },
+    {
+      key: 'match', header: t('fw.colMatch'),
+      renderCell: f => <Text type="supporting" color="secondary" maxLines={1}>{constraints(f) || t('fw.matchAny')}</Text>,
     },
     { key: 'created', header: t('fw.colCreated'), renderCell: f => <Text type="supporting" color="secondary">{new Date(f.created_at).toLocaleString(dateLocale)}</Text> },
     {
@@ -123,6 +148,33 @@ export default function Firmware() {
               value={editing.url}
               onChange={v => setEditing({ ...editing, url: v })}
             />
+            <Text type="supporting" color="secondary">{t('fw.matchHint')}</Text>
+            <TextInput
+              label={t('fw.chip')}
+              placeholder="esp32s3"
+              value={editing.chip}
+              onChange={v => setEditing({ ...editing, chip: v })}
+            />
+            <TextInput
+              label={t('fw.boardName')}
+              placeholder="bread-compact-wifi"
+              value={editing.boardName}
+              onChange={v => setEditing({ ...editing, boardName: v })}
+            />
+            <HStack gap={4}>
+              <TextInput
+                label={t('fw.flashMb')}
+                placeholder="16"
+                value={editing.flashMb}
+                onChange={v => setEditing({ ...editing, flashMb: v })}
+              />
+              <TextInput
+                label={t('fw.appMb')}
+                placeholder="3.9"
+                value={editing.appMb}
+                onChange={v => setEditing({ ...editing, appMb: v })}
+              />
+            </HStack>
             <CheckboxInput
               label={t('fw.forceLabel')}
               value={!!editing.force}

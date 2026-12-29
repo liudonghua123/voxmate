@@ -78,6 +78,7 @@ func (s *Server) HandleWS(c *gin.Context) {
 		ID: uuid.NewString(), DeviceID: dev.ID, TenantID: dev.TenantID,
 		MAC: mac, Conn: conn, Connected: time.Now(), LastActive: time.Now(),
 	}
+	sess.SetFeatures(storedFeatures(dev.Features))
 	s.Hub.Add(sess)
 	log.Printf("device online: %s (%s) tenant=%d", dev.Name, mac, dev.TenantID)
 	now := time.Now()
@@ -143,15 +144,85 @@ func (st *sessionState) onText(data []byte) {
 func (st *sessionState) onHello(data []byte) {
 	var h protocol.Hello
 	_ = json.Unmarshal(data, &h)
-	// Feature: firmware declares MCP support -> request tool list.
+	features := helloFeatures(h.Features)
+	if len(features) == 0 {
+		// Older clients / thin simulators may omit hello features; the OTA
+		// request carries the same capability map for upstream firmware.
+		features = st.sess.FeaturesSnapshot()
+	}
+	// Advertise our own MCP revisions in the hello reply.
 	reply := protocol.Hello{
 		Type: "hello", Transport: "websocket", SessionID: st.sess.ID,
+		Features:    protocol.ServerFeatures(),
 		AudioParams: &protocol.AudioParams{Format: "opus", SampleRate: 24000, Channels: 1, FrameDuration: 60},
 	}
 	st.send(reply)
-	if mcpOn, _ := h.Features["mcp"].(bool); mcpOn {
-		st.askToolsList()
+	if !features["mcp"] && !features["mcp_20260728"] {
+		return
 	}
+	if features["mcp_20260728"] {
+		// Modern revision: no initialize; discovery selects the format and
+		// every request carries params._meta (upstream mcp-protocol.md §2-3).
+		go st.warmupModern()
+		return
+	}
+	// Legacy path: VoxMate's catalog prefetch is a plain tools/list, which
+	// existing clients (devclient, simulator) already answer.
+	st.askToolsList(false)
+}
+
+func helloFeatures(raw map[string]any) map[string]bool {
+	out := map[string]bool{}
+	for k, v := range raw {
+		if b, ok := v.(bool); ok {
+			out[k] = b
+		}
+	}
+	return out
+}
+
+// storedFeatures decodes the capability map persisted from the OTA request.
+func storedFeatures(raw string) map[string]bool {
+	var out map[string]bool
+	if raw != "" {
+		_ = json.Unmarshal([]byte(raw), &out)
+	}
+	return out
+}
+
+// warmupModern performs the bounded connection-time discovery round trip,
+// then prefetches the tool catalog in the selected format. A legacy device
+// answers -32601 and we fall back to the untagged tools/list request.
+func (st *sessionState) warmupModern() {
+	id := st.sess.NextRPCID()
+	ch := st.sess.RegisterRPC(id)
+	defer st.sess.UnregisterRPC(id)
+	payload, _ := json.Marshal(map[string]any{
+		"jsonrpc": "2.0", "id": id, "method": "server/discover",
+		"params": map[string]any{"_meta": protocol.ModernMeta()},
+	})
+	st.send(protocol.MCPMessage{Type: "mcp", SessionID: st.sess.ID, Payload: payload})
+	select {
+	case raw := <-ch:
+		if raw == nil || rpcErrorCode(raw) == -32601 {
+			st.askToolsList(false)
+			return
+		}
+		st.askToolsList(true)
+	case <-time.After(1500 * time.Millisecond):
+		// Discovery timed out: do not block voice, prefetch conservatively.
+		st.askToolsList(false)
+	}
+}
+
+func rpcErrorCode(raw []byte) int {
+	var head struct {
+		Error struct {
+			Code int `json:"code"`
+		} `json:"error"`
+	}
+	_ = json.Unmarshal(raw, &head)
+	return head.Error.Code
 }
 
 func (st *sessionState) onListen(data []byte) {
@@ -269,9 +340,12 @@ func (st *sessionState) onDeviceMCPRequest(payload []byte, method string, id any
 	}
 }
 
-func (st *sessionState) askToolsList() {
+func (st *sessionState) askToolsList(modern bool) {
 	id := st.sess.NextRPCID()
 	req := map[string]any{"jsonrpc": "2.0", "id": id, "method": "tools/list"}
+	if modern {
+		req["params"] = map[string]any{"_meta": protocol.ModernMeta()}
+	}
 	payload, _ := json.Marshal(req)
 	st.send(protocol.MCPMessage{Type: "mcp", SessionID: st.sess.ID, Payload: payload})
 }

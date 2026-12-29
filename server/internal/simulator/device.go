@@ -306,12 +306,33 @@ type otaResponse struct {
 func (d *Device) bootOnce(ctx context.Context) error {
 	d.setPhase("boot", "")
 	base := strings.TrimSuffix(d.cfg.ServerURL, "/")
+	// Full upstream version-2 layout (docs/ota.md §2.2), so the simulator
+	// exercises identity headers, capability reporting and firmware matching.
 	body, _ := json.Marshal(map[string]any{
-		"version":     2,
-		"mac_address": d.cfg.MAC,
-		"uuid":        d.cfg.ClientID,
-		"application": map[string]any{"name": "xiaozhi", "version": d.cfg.Firmware},
-		"board":       map[string]any{"type": d.cfg.Board, "name": d.cfg.Label},
+		"version":         2,
+		"language":        "zh-CN",
+		"mac_address":     d.cfg.MAC,
+		"uuid":            d.cfg.ClientID,
+		"flash_size":      16777216,
+		"chip_model_name": "esp32s3",
+		"application": map[string]any{
+			"name": "xiaozhi", "version": d.cfg.Firmware,
+			"compile_time": "Dec 29 2026T00:00:00Z", "idf_version": "v6.1",
+			"elf_sha256": strings.Repeat("a", 64),
+		},
+		"partition_table": []map[string]any{
+			{"label": "nvs", "type": 1, "subtype": 2, "address": 36864, "size": 16384},
+			{"label": "otadata", "type": 1, "subtype": 0, "address": 53248, "size": 8192},
+			{"label": "phy_init", "type": 1, "subtype": 1, "address": 61440, "size": 4096},
+			{"label": "ota_0", "type": 0, "subtype": 16, "address": 131072, "size": 4128768},
+			{"label": "ota_1", "type": 0, "subtype": 17, "address": 4259840, "size": 4128768},
+			{"label": "assets", "type": 1, "subtype": 130, "address": 8388608, "size": 8388608},
+		},
+		"ota":    map[string]any{"label": "ota_0"},
+		"board":  map[string]any{"type": d.cfg.Board, "name": d.cfg.Label, "manufacturer": "voxmate"},
+		"protocol": map[string]any{"features": map[string]bool{
+			"mcp": true, "mcp_20260728": true, "udp_probe": false, "aec": false, "glyph_push": false,
+		}},
 	})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/xiaozhi/ota/", strings.NewReader(string(body)))
 	if err != nil {
@@ -322,6 +343,8 @@ func (d *Device) bootOnce(ctx context.Context) error {
 	req.Header.Set("Client-Id", d.cfg.ClientID)
 	req.Header.Set("Protocol-Version", "2")
 	req.Header.Set("User-Agent", d.cfg.Board+"/"+d.cfg.Firmware+" voxmate-sim/1.0")
+	req.Header.Set("Accept-Language", "zh-CN")
+	req.Header.Set("Activation-Version", "1")
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -428,7 +451,7 @@ func (d *Device) bootOnce(ctx context.Context) error {
 	d.emit("ws", "connected "+wsURL, nil)
 	if err := d.send(map[string]any{
 		"type": "hello", "version": 2, "transport": "websocket",
-		"features": map[string]any{"mcp": true},
+		"features": map[string]any{"mcp": true, "mcp_20260728": true},
 		"audio_params": map[string]any{
 			"format": "opus", "sample_rate": 16000, "channels": 1, "frame_duration": 60,
 		},
@@ -537,6 +560,29 @@ func (d *Device) onMCP(raw json.RawMessage) error {
 		return nil // response to a device-initiated MCP request
 	}
 	switch rpc.Method {
+	case "server/discover":
+		d.emit("mcp", "server requested MCP discovery", nil)
+		return d.sendMCP(rpc.ID, map[string]any{
+			"resultType":       "complete",
+			"supportedVersions": []string{"2026-07-28", "2024-11-05"},
+			"capabilities":     map[string]any{"tools": map[string]any{}},
+			"ttlMs":            60000,
+			"cacheScope":       "private",
+			"_meta": map[string]any{
+				"io.modelcontextprotocol/serverInfo": map[string]any{
+					"name": d.cfg.Board, "version": d.cfg.Firmware,
+				},
+			},
+		})
+	case "initialize":
+		d.emit("mcp", "legacy MCP initialize", nil)
+		return d.sendMCP(rpc.ID, map[string]any{
+			"protocolVersion": "2024-11-05",
+			"capabilities":   map[string]any{"tools": map[string]any{}},
+			"serverInfo":     map[string]any{"name": d.cfg.Board, "version": d.cfg.Firmware},
+		})
+	case "notifications/initialized":
+		return nil
 	case "tools/list":
 		d.emit("mcp", "server requested tools/list", nil)
 		return d.sendMCP(rpc.ID, map[string]any{"tools": d.toolDescriptors()})

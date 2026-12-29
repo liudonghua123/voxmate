@@ -239,7 +239,7 @@ export const messages = {
 
     /* ---- firmware ---- */
     'fw.title': 'Firmware OTA',
-    'fw.sub': 'Publish firmware per board — devices compare versions on next boot and upgrade automatically',
+    'fw.sub': 'Publish firmware per board with chip, flash and partition constraints — devices upgrade on their next OTA check',
     'fw.publish': 'Publish firmware',
     'fw.emptyTitle': 'No firmware published',
     'fw.emptyText': 'Publish firmware for a board and matching devices get an upgrade prompt when they come online.',
@@ -247,6 +247,7 @@ export const messages = {
     'fw.colVersion': 'Version',
     'fw.colUrl': 'Download URL',
     'fw.colPolicy': 'Policy',
+    'fw.colMatch': 'Compatibility',
     'fw.colCreated': 'Published',
     'fw.colActions': 'Actions',
     'fw.force': 'Forced update',
@@ -260,6 +261,12 @@ export const messages = {
     'fw.version': 'Version',
     'fw.url': 'Download URL',
     'fw.forceLabel': 'Force update (ignore version comparison)',
+    'fw.chip': 'Chip (optional)',
+    'fw.boardName': 'Board name (optional)',
+    'fw.flashMb': 'Flash size, MB (optional)',
+    'fw.appMb': 'Image size, MB (optional)',
+    'fw.matchAny': 'Any device',
+    'fw.matchHint': 'Leave blank to match any device. The image size is checked against the inactive OTA partition reported by the firmware.',
 
     /* ---- 404 ---- */
     /* ---- simulator ---- */
@@ -534,7 +541,7 @@ export const messages = {
     'ps.statusPending': '待送达',
 
     'fw.title': '固件 OTA',
-    'fw.sub': '按板型发布固件，设备下次启动时会比对版本并自动升级',
+    'fw.sub': '按板型发布固件，支持芯片、Flash 与分区约束，设备在下次 OTA 检查时自动升级',
     'fw.publish': '发布固件',
     'fw.emptyTitle': '还没有发布固件',
     'fw.emptyText': '发布一个板型的固件后，对应设备会在下次联网时收到升级提示。',
@@ -542,6 +549,7 @@ export const messages = {
     'fw.colVersion': '版本',
     'fw.colUrl': '下载地址',
     'fw.colPolicy': '策略',
+    'fw.colMatch': '匹配约束',
     'fw.colCreated': '发布时间',
     'fw.colActions': '操作',
     'fw.force': '强制升级',
@@ -555,6 +563,12 @@ export const messages = {
     'fw.version': '版本号',
     'fw.url': '下载地址',
     'fw.forceLabel': '强制升级（忽略版本比较）',
+    'fw.chip': '芯片（可选）',
+    'fw.boardName': '板级名称（可选）',
+    'fw.flashMb': 'Flash 大小，MB（可选）',
+    'fw.appMb': '镜像大小，MB（可选）',
+    'fw.matchAny': '不限设备',
+    'fw.matchHint': '留空表示不限制；镜像大小会与设备上报的非活动 OTA 分区大小比较。',
 
     /* ---- simulator ---- */
     'sim.title': '固件仿真器',
