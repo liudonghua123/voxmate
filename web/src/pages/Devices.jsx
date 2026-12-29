@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { ChatCircleText, PencilSimple, Trash } from '@phosphor-icons/react'
+import { ChatCircleText, Info, PencilSimple, Trash } from '@phosphor-icons/react'
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
@@ -11,6 +11,7 @@ import { TextInput } from '@astryxdesign/core/TextInput'
 import { api } from '../api.js'
 import { useApp } from '../App.jsx'
 import { useI18n } from '../i18n/index.jsx'
+import DeviceInspector from '../components/DeviceInspector.jsx'
 import Panel from '../components/Panel.jsx'
 import { EmptyState, LiveBadge, PageHead, Skeleton, Tag } from '../components/ui.jsx'
 
@@ -23,6 +24,7 @@ export default function Devices() {
   const [bindError, setBindError] = useState('')
   const [editing, setEditing] = useState(null)
   const [convs, setConvs] = useState(null)
+  const [inspect, setInspect] = useState(null)
   const [pendingDelete, setPendingDelete] = useState(null)
 
   useEffect(() => {
@@ -89,6 +91,7 @@ export default function Devices() {
       renderCell: d => (
         <HStack gap={1} justify="end">
           <Button label={t('common.edit')} variant="ghost" size="sm" icon={<PencilSimple size={14} />} onClick={() => setEditing({ ...d })} />
+          <Button label={t('dev.inspect')} variant="ghost" size="sm" isIconOnly icon={<Info size={14} />} onClick={() => setInspect(d)} />
           <Button label={t('dev.chat')} variant="ghost" size="sm" icon={<ChatCircleText size={14} />} onClick={() => openConversations(d.id)} />
           <Button label={t('common.deleteAria', { name: d.name })} variant="ghost" size="sm" isIconOnly icon={<Trash size={14} />} onClick={() => setPendingDelete(d)} />
         </HStack>
@@ -141,6 +144,8 @@ export default function Devices() {
           )}
         </VStack>
       </Card>
+
+      {inspect && <DeviceInspector device={inspect} onClose={() => setInspect(null)} />}
 
       {editing && (
         <Panel

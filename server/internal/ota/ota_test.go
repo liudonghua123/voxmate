@@ -329,3 +329,59 @@ func TestActivateV1AndV2Proof(t *testing.T) {
 		t.Fatalf("bound device should get 200: %d %s", w.Code, w.Body.String())
 	}
 }
+
+func TestPreviewForUsesStoredIdentity(t *testing.T) {
+	db := testutil.DB(t)
+	h := &Handler{Cfg: &config.Config{BaseURL: "http://localhost:8080"}, DB: db}
+	parts := `[{"label":"ota_0","type":0,"subtype":16,"address":131072,"size":4128768},` +
+		`{"label":"ota_1","type":0,"subtype":17,"address":4259840,"size":4128768}]`
+	dev := model.Device{
+		TenantID: 1, MAC: "02:aa:00:00:00:01", ClientID: "client-preview",
+		Board: "voxmate-sim", BoardName: "voxmate-sim", ChipModel: "esp32s3",
+		FlashSize: 16777216, OtaLabel: "ota_0", PartitionTable: parts, Firmware: "1.0.0",
+		Features: `{"mcp":true,"mcp_20260728":true}`,
+	}
+	if err := db.Create(&dev).Error; err != nil {
+		t.Fatal(err)
+	}
+	fws := []model.Firmware{
+		{TenantID: 1, Board: "voxmate-sim", Version: "2.0.0", URL: "https://fw/2.bin", Chip: "esp32s3", FlashSize: 16777216, BoardName: "voxmate-sim", AppSize: 3000000},
+		{TenantID: 1, Board: "voxmate-sim", Version: "3.0.0", URL: "https://fw/3.bin", Chip: "esp32c3"},  // wrong chip
+		{TenantID: 1, Board: "voxmate-sim", Version: "4.0.0", URL: "https://fw/4.bin", AppSize: 9000000}, // too large
+		{TenantID: 2, Board: "voxmate-sim", Version: "9.0.0", URL: "https://fw/9.bin"},                   // other tenant
+	}
+	for i := range fws {
+		if err := db.Create(&fws[i]).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	p := h.PreviewFor(&dev)
+	if p.Board != "voxmate-sim" || p.CurrentVersion != "1.0.0" {
+		t.Fatalf("preview identity: %+v", p)
+	}
+	if p.TotalCount != 3 || p.CompatibleCount != 1 {
+		t.Fatalf("candidate counts: %+v", p)
+	}
+	if p.InactivePartitionSize != 4128768 {
+		t.Fatalf("inactive slot size: %d", p.InactivePartitionSize)
+	}
+	if !p.WillUpgrade || p.Firmware["version"] != "2.0.0" || p.Firmware["url"] != "https://fw/2.bin" {
+		t.Fatalf("wrong firmware decision: %+v", p.Firmware)
+	}
+
+	// A device whose partition table is unknown still gets a size-unconstrained
+	// decision, but the app_size constraint must not silently pass.
+	dev2 := dev
+	dev2.ID = 0
+	dev2.ClientID = "client-preview-2"
+	dev2.PartitionTable = ""
+	dev2.OtaLabel = ""
+	if err := db.Create(&dev2).Error; err != nil {
+		t.Fatal(err)
+	}
+	p2 := h.PreviewFor(&dev2)
+	if p2.InactivePartitionSize != 0 || !p2.WillUpgrade {
+		t.Fatalf("legacy device preview: %+v", p2)
+	}
+}

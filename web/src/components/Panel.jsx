@@ -7,14 +7,14 @@ import { Heading, Text } from '@astryxdesign/core/Text'
 import { useI18n } from '../i18n/index.jsx'
 
 /** Slide-over panel built on Astryx Drawer, used for editing flows. */
-export default function Panel({ title, description, onClose, children, footer }) {
+export default function Panel({ title, description, onClose, children, footer, width = 460 }) {
   const { t } = useI18n()
   return (
     <Drawer
       isOpen
       onOpenChange={open => { if (!open) onClose() }}
       label={title}
-      width={460}
+      width={width}
       padding={5}
     >
       <VStack gap={4}>

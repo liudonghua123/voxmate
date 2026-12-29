@@ -381,6 +381,51 @@ func (h *Handler) ensureActivationCode(dev *model.Device) *model.ActivationCode 
 // inactive OTA partition size; a 16MB image must never be offered to a 4MB
 // board. Only the newest compatible record decides — no fallback to older
 // builds that happen to pass the filters.
+// Preview describes the firmware decision a device would get on its next OTA
+// query, derived entirely from the identity persisted by its last request.
+// It lets the console answer "which devices will this release actually reach?"
+// without waking the hardware.
+type Preview struct {
+	Board                 string `json:"board"`
+	CurrentVersion        string `json:"current_version"`
+	Firmware              gin.H  `json:"firmware"`
+	WillUpgrade           bool   `json:"will_upgrade"`
+	InactivePartitionSize int64  `json:"inactive_partition_size"`
+	CompatibleCount       int    `json:"compatible_count"`
+	TotalCount            int    `json:"total_count"`
+}
+
+// PreviewFor evaluates firmware candidates for a device using its stored v2
+// identity instead of a live OTA request.
+func (h *Handler) PreviewFor(dev *model.Device) Preview {
+	board := dev.Board
+	if board == "" {
+		board = "default"
+	}
+	var candidates []model.Firmware
+	if err := h.DB.Where("tenant_id = ? AND board = ?", dev.TenantID, board).
+		Order("id desc").Find(&candidates).Error; err != nil {
+		candidates = nil
+	}
+	inactive := inactiveAppPartitionSize(nil, dev)
+	compatible := 0
+	for _, fw := range candidates {
+		if firmwareCompatible(fw, dev, nil, inactive) {
+			compatible++
+		}
+	}
+	fw := h.firmwareFor(dev, nil)
+	upgrade := false
+	if u, ok := fw["url"].(string); ok && u != "" {
+		upgrade = true
+	}
+	return Preview{
+		Board: board, CurrentVersion: dev.Firmware, Firmware: fw,
+		WillUpgrade: upgrade, InactivePartitionSize: inactive,
+		CompatibleCount: compatible, TotalCount: len(candidates),
+	}
+}
+
 func (h *Handler) firmwareFor(dev *model.Device, req *otaRequest) gin.H {
 	board := dev.Board
 	if board == "" {
