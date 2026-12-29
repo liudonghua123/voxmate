@@ -200,8 +200,8 @@ idf.py flash monitor
 基于落库身份的 OTA 预览）与 `internal/device/session_test.go`（现代/legacy/兜底
 warmup）、`internal/api/api_test.go`（预览接口的租户隔离）。
 
-控制台侧：`web/src/components/DeviceInspector.jsx` 把上述字段渲染为只读诊断抽屉
-（身份/硬件、下次 OTA 检查、协议能力位、OTA 分区），并调用
+控制台侧（`ui/astryx` 分支）：`web/src/components/DeviceInspector.jsx` 把上述字段
+渲染为只读诊断抽屉（身份/硬件、下次 OTA 检查、协议能力位、OTA 分区），并调用
 `GET /api/v1/devices/:id/ota-preview` 预演匹配结果。
 
 ## 9. 参考文件索引
