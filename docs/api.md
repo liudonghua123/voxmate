@@ -42,6 +42,7 @@ after `VOXMATE_JWT_EXPIRE_HOUR` hours (default 72).
 | DELETE | `/api/v1/devices/:id` | Delete device (disconnects live session) |
 | POST | `/api/v1/devices/bind` | Bind a device using its 6-digit activation code |
 | GET | `/api/v1/devices/:id/conversations` | Last 100 conversation turns |
+| GET | `/api/v1/devices/:id/ota-preview` | Next OTA decision from the stored v2 identity |
 | GET | `/api/v1/agents` | List agents |
 | POST | `/api/v1/agents` | Create agent |
 | PUT | `/api/v1/agents/:id` | Update agent |
@@ -135,6 +136,38 @@ The console takes Flash/image sizes in MB and converts them to bytes.
 `force: true` ignores the version comparison and returns
 `firmware.force: 1` to the device. Only the newest compatible release for the
 device's tenant and board is considered.
+
+### Device diagnostics & OTA preview
+
+`GET /api/v1/devices` returns the full upstream v2 identity persisted at the
+device's last OTA check-in: `chip_model`, `flash_size`, `partition_table` (JSON
+array), `ota_label`, `board_name`, `manufacturer`, `elf_sha256`, `idf_version`,
+`features` (JSON map), `user_agent`, `language`, `activation_version`,
+`serial_number` and `activation_proof`.
+
+`GET /api/v1/devices/:id/ota-preview` evaluates firmware matching without a
+live OTA request, using that stored identity:
+
+```json
+{
+  "board": "kevin-c3",
+  "current_version": "2.6.1",
+  "firmware": {"version": "2.6.3", "url": "https://cdn.example.com/2.6.3.bin"},
+  "will_upgrade": true,
+  "inactive_partition_size": 4128768,
+  "compatible_count": 1,
+  "total_count": 2
+}
+```
+
+`firmware` is exactly what the next `POST /xiaozhi/ota/` would return.
+`inactive_partition_size` is derived from the reported partition table and the
+active `ota.label` (`0` means the device never reported one). `compatible_count`
+/ `total_count` count the tenant's releases for this board that pass the
+chip/flash/board/image-size constraints. This drives the console's device
+diagnostics drawer and lets an operator check which devices a release will
+reach before publishing. Tenant-scoped: a device outside the caller's tenant
+returns `404`.
 
 ### Virtual device commands
 

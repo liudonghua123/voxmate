@@ -175,3 +175,25 @@ func itoa(n uint) string {
 	}
 	return string(buf[i:])
 }
+
+func TestDeviceOTAPreviewIsTenantScoped(t *testing.T) {
+	r, otherID, _ := testAPI(t)
+	tok1 := tokenFor(t, "test-secret", 1)
+	tok2 := tokenFor(t, "test-secret", otherID)
+
+	code, resp := doJSON(t, r, http.MethodGet, "/api/v1/devices/1/ota-preview", tok1, nil)
+	if code != 200 {
+		t.Fatalf("preview: %d %+v", code, resp)
+	}
+	for _, k := range []string{"board", "current_version", "firmware", "will_upgrade", "inactive_partition_size", "compatible_count", "total_count"} {
+		if _, ok := resp[k]; !ok {
+			t.Fatalf("preview missing %q: %+v", k, resp)
+		}
+	}
+	if code, _ := doJSON(t, r, http.MethodGet, "/api/v1/devices/1/ota-preview", tok2, nil); code != 404 {
+		t.Fatalf("cross-tenant preview must be 404, got %d", code)
+	}
+	if code, _ := doJSON(t, r, http.MethodGet, "/api/v1/devices/9999/ota-preview", tok1, nil); code != 404 {
+		t.Fatalf("unknown device preview must be 404, got %d", code)
+	}
+}

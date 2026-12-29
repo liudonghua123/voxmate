@@ -149,6 +149,7 @@ I2S simplex/duplex 引脚、`BUILTIN_LED_GPIO`、`BOOT_BUTTON_GPIO`、`DISPLAY_S
 | `mqtt` + UDP 加密音频 | 未实现 | ⚠️ 架构文档已列为后续扩展 |
 | `RECEIVE_CUSTOM_MESSAGE` | 服务端 custom 推送已实现 | ✅ 需固件侧开启 |
 | 板级 `config.json` 矩阵 | 控制台 Firmware 页按 `board` 管理，并支持 `chip`/`flash_size`/`board_name`/`app_size` 约束；`app_size` 与非活动 OTA 分区比较 | ✅ |
+| 上报身份的可观测性 | 控制台设备诊断抽屉展示芯片/Flash/分区表/能力位/身份头/激活证明；`GET /api/v1/devices/:id/ota-preview` 预演下次 OTA 决策 | ✅ |
 | 41 语言 / 唤醒词 / AEC / 显示屏 | 控制台 i18n 中英 2 种；仿真器 8 个 `self.*` 工具模拟 LED/音量/屏幕/GPIO | ℹ️ 设备侧由固件决定，仿真器覆盖部分 |
 | `self.*` 设备 MCP | `mcpgw` 汇聚并命名空间化为 `device[<mac>].<tool>`，`docs/mcp-protocol` 双向路由 | ✅ |
 
@@ -195,8 +196,13 @@ idf.py flash monitor
    `HMAC-SHA256(key=SHA256("<key>:<serial>"), msg=challenge)` 的小写 hex；
    未配置时只做格式校验并记录。OTA 响应始终只有 `websocket` 不含 `mqtt`。
 
-回归测试：`internal/ota/ota_test.go`（身份落库、分区计算、兼容过滤、v1/v2 激活）与
-`internal/device/session_test.go`（现代/legacy/兜底 warmup）。
+回归测试：`internal/ota/ota_test.go`（身份落库、分区计算、兼容过滤、v1/v2 激活、
+基于落库身份的 OTA 预览）与 `internal/device/session_test.go`（现代/legacy/兜底
+warmup）、`internal/api/api_test.go`（预览接口的租户隔离）。
+
+控制台侧（`ui/astryx` 分支）：`web/src/components/DeviceInspector.jsx` 把上述字段
+渲染为只读诊断抽屉（身份/硬件、下次 OTA 检查、协议能力位、OTA 分区），并调用
+`GET /api/v1/devices/:id/ota-preview` 预演匹配结果。
 
 ## 9. 参考文件索引
 

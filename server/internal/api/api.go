@@ -68,6 +68,7 @@ func (a *API) Routes(r *gin.Engine) {
 			dev.DELETE("/:id", a.deleteDevice)
 			dev.POST("/bind", a.bindDevice)
 			dev.GET("/:id/conversations", a.deviceConversations)
+			dev.GET("/:id/ota-preview", a.deviceOTAPreview)
 		}
 
 		tools := v1.Group("/mcp/tools")
@@ -354,6 +355,18 @@ func (a *API) deleteDevice(c *gin.Context) {
 		a.Hub.DisconnectDevice(uint(id))
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
+// deviceOTAPreview reports what the next OTA query would return for this
+// device, using the v2 identity stored at its last check-in. Tenant-scoped.
+func (a *API) deviceOTAPreview(c *gin.Context) {
+	var dev model.Device
+	if err := a.DB.Where("id = ? AND tenant_id = ?", c.Param("id"), auth.TenantID(c)).
+		First(&dev).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "device not found"})
+		return
+	}
+	c.JSON(http.StatusOK, a.OTA.PreviewFor(&dev))
 }
 
 // bindDevice activates a pending device by the 6-digit code it displays.
