@@ -153,6 +153,7 @@ and `docker-compose.yml`. Important ones:
 - [API & MCP reference](docs/api.md)
 - [Device protocol](docs/protocol.md)
 - [ESP32 client guide](docs/esp32-client.md)
+- [xiaozhi-esp32 firmware configuration analysis](docs/esp32-firmware-config.md)
 - [Firmware simulator guide](docs/simulator.md)
 
 ## Console

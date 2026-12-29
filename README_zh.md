@@ -141,6 +141,7 @@ curl -X POST http://localhost:8080/mcp \
 - [API 与 MCP 接口参考](docs/api.md)
 - [设备协议](docs/protocol.md)
 - [ESP32 接入指南](docs/esp32-client.md)
+- [xiaozhi-esp32 固件配置参考分析](docs/esp32-firmware-config.md)
 - [固件仿真器指南](docs/simulator.md)
 
 ## 控制台说明
