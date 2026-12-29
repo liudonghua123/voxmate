@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VoxMate Console</title>
+    <meta name="description" content="VoxMate Console — manage AI voice assistant agents, ESP32 devices, MCP tools and push messages." />
+    <meta name="theme-color" content="#181818" />
+    <meta property="og:title" content="VoxMate Console" />
+    <meta property="og:description" content="Platform for voice assistant agents, devices and MCP tools" />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2384cc16'/%3E%3Cpath d='M16 8v4m0 8v4M8 16h4m8 0h4M11 11l2.5 2.5m5 5L21 21m0-10l-2.5 2.5m-5 5L11 21' stroke='%231a1a1a' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E" />
+    <script>
+      /* Resolve theme + locale before first paint so there is no flash. */
+      (function () {
+        try {
+          var root = document.documentElement;
+          var pref = localStorage.getItem('vxm.theme') || 'system';
+          var dark = pref === 'dark' ||
+            (pref === 'system' && !window.matchMedia('(prefers-color-scheme: light)').matches);
+          root.dataset.theme = dark ? 'dark' : 'light';
+          root.dataset.themePref = pref;
+          root.style.colorScheme = dark ? 'dark' : 'light';
+
+          var loc = localStorage.getItem('vxm.locale');
+          if (!loc) loc = /^zh/i.test(navigator.language || '') ? 'zh' : 'en';
+          root.lang = loc === 'zh' ? 'zh-CN' : 'en';
+        } catch (e) { /* storage blocked — keep defaults */ }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

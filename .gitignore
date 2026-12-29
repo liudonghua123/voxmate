@@ -1,0 +1,33 @@
+# Binaries & build artifacts
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.out
+*.test
+server/voxmate
+server/devclient
+server/fwsim
+
+# Runtime data
+*.db
+*.db-shm
+*.db-wal
+server/data/
+data/
+
+# Frontend
+web/node_modules/
+web/dist/
+web/.vite/
+
+# Local env & OS
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

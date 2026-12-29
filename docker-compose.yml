@@ -1,0 +1,22 @@
+services:
+  voxmate:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      VOXMATE_BASE_URL: "http://localhost:8080"
+      VOXMATE_DEVICE_TOKEN: "dev-device-token"
+      VOXMATE_JWT_SECRET: "change-me-in-production"
+      VOXMATE_LLM_BASE_URL: "https://api.openai.com/v1"
+      VOXMATE_LLM_API_KEY: ""          # set to enable the real LLM pipeline
+      VOXMATE_LLM_MODEL: "gpt-4o-mini"
+      VOXMATE_ASR_URL: ""              # OpenAI-whisper-compatible endpoint
+      VOXMATE_ASR_KEY: ""
+      VOXMATE_TTS_URL: ""              # TTS endpoint returning audio bytes
+      VOXMATE_TTS_KEY: ""
+    volumes:
+      - voxmate-data:/srv/data
+    restart: unless-stopped
+
+volumes:
+  voxmate-data:
