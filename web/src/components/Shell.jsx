@@ -1,8 +1,8 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { AppShell } from '@astryxdesign/core/AppShell'
 import { TopNav } from '@astryxdesign/core/TopNav'
-import { SideNav, SideNavItem } from '@astryxdesign/core/SideNav'
+import { SideNav, SideNavCollapseButton, SideNavItem } from '@astryxdesign/core/SideNav'
 import { Button } from '@astryxdesign/core/Button'
 import { HStack, VStack } from '@astryxdesign/core/Layout'
 import { Text } from '@astryxdesign/core/Text'
@@ -27,6 +27,15 @@ export default function Shell({ children, tenant, user, onLogout }) {
   const location = useLocation()
   const navigate = useNavigate()
   const { t } = useI18n()
+  /* Keep the rail expanded by default: labels are the primary wayfinding.
+     Collapsing is still available, but the tenant footer is hidden in rail
+     mode so its text can never overflow the narrow column. */
+  const [navCollapsed, setNavCollapsed] = useState(false)
+  const collapsible = {
+    isCollapsed: navCollapsed,
+    onCollapsedChange: setNavCollapsed,
+    hasButton: false,
+  }
 
   const go = (to, e) => {
     if (e && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0)) return
@@ -36,11 +45,17 @@ export default function Shell({ children, tenant, user, onLogout }) {
 
   const sideNav = (
     <SideNav
-      collapsible
+      collapsible={collapsible}
+      header={
+        <HStack gap={2} vAlign="center" padding={3} wrap="nowrap">
+          {!navCollapsed && <Text type="supporting" color="secondary">{t('shell.workspace')}</Text>}
+          <SideNavCollapseButton collapsible={collapsible} label={t('shell.toggleNav')} />
+        </HStack>
+      }
       footer={
-        tenant ? (
+        tenant && !navCollapsed ? (
           <VStack gap={1} padding={3}>
-            <Text type="supporting" color="secondary">{t('shell.tenant', { slug: tenant.slug })}</Text>
+            <Text type="supporting" color="secondary" maxLines={1}>{t('shell.tenant', { slug: tenant.slug })}</Text>
             <Text weight="semibold" maxLines={1}>{tenant.name}</Text>
           </VStack>
         ) : null

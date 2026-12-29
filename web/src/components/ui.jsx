@@ -117,8 +117,10 @@ export function CopyRow({ value }) {
       </Card>
       <Button
         label={done ? t('common.copied') : t('common.copy')}
+        tooltip={done ? t('common.copied') : t('common.copy')}
         size="sm"
         variant="secondary"
+        isIconOnly
         icon={done ? <Check size={14} weight="bold" /> : <Copy size={14} />}
         onClick={copy}
       />

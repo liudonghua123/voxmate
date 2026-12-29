@@ -5,7 +5,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
 import { Grid } from '@astryxdesign/core/Grid'
 import { VStack } from '@astryxdesign/core/Layout'
-import { Table } from '@astryxdesign/core/Table'
+import { Table, proportional, useTablePagination } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { api } from '../api.js'
@@ -13,6 +13,23 @@ import { useApp } from '../App.jsx'
 import { useI18n } from '../i18n/index.jsx'
 import { EmptyState, PageHead, Segmented, Skeleton } from '../components/ui.jsx'
 import DevicePicker from '../components/DevicePicker.jsx'
+
+const PAGE_SIZE = 8
+
+/* Show a human-readable excerpt instead of raw truncated JSON in the table. */
+function payloadSummary(raw) {
+  const s = String(raw ?? '')
+  try {
+    const o = JSON.parse(s)
+    if (o && typeof o === 'object' && !Array.isArray(o)) {
+      const main = o.text ?? o.message ?? o.status ?? o.command ?? o.action ?? o.content
+      if (main != null) return String(main)
+      const k = Object.keys(o)[0]
+      if (k) return `${k}: ${String(o[k])}`
+    }
+  } catch { /* custom payload is not JSON */ }
+  return s.replace(/\s+/g, ' ').trim()
+}
 
 export default function Push() {
   const { toast } = useApp()
@@ -24,6 +41,7 @@ export default function Push() {
   const [payload, setPayload] = useState('')
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
+  const [page, setPage] = useState(1)
   const autoPayload = useRef(null)
 
   const types = useMemo(() => [
@@ -92,13 +110,27 @@ export default function Push() {
 
   const online = (devices || []).filter(d => d.online).length
   const nameOf = id => (devices || []).find(d => d.id === id)?.name || `#${id}`
+  const rows = history || []
+  const pagination = useTablePagination({
+    page,
+    onPageChange: setPage,
+    totalItems: rows.length,
+    pageSize: PAGE_SIZE,
+    variant: 'compact',
+    size: 'sm',
+    position: 'below',
+  })
+  const pageRows = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+
+  /* A newly sent push inserts a row at the top; always show the newest page. */
+  useEffect(() => { setPage(1) }, [rows.length])
 
   const columns = useMemo(() => [
-    { key: 'type', header: t('ps.colType'), renderCell: m => <Badge variant="neutral" label={m.type} /> },
-    { key: 'target', header: t('ps.colTarget'), renderCell: m => <Text type="supporting" color="secondary">{m.device_id ? nameOf(m.device_id) : t('ps.broadcast')}</Text> },
-    { key: 'payload', header: t('ps.colContent'), renderCell: m => <Text type="code" maxLines={1} color="secondary">{m.payload}</Text> },
+    { key: 'type', header: t('ps.colType'), width: proportional(0.9, { minWidth: 68 }), renderCell: m => <Badge variant="neutral" label={m.type} /> },
+    { key: 'target', header: t('ps.colTarget'), width: proportional(1.2, { minWidth: 84 }), renderCell: m => <Text type="supporting" color="secondary">{m.device_id ? nameOf(m.device_id) : t('ps.broadcast')}</Text> },
+    { key: 'payload', header: t('ps.colContent'), width: proportional(2.2, { minWidth: 150 }), renderCell: m => <Text type="code" maxLines={1} color="secondary" hasTruncateTooltip>{payloadSummary(m.payload)}</Text> },
     {
-      key: 'status', header: t('ps.colStatus'),
+      key: 'status', header: t('ps.colStatus'), width: proportional(1, { minWidth: 78 }),
       renderCell: m => m.status === 'delivered'
         ? <Badge variant="success" label={t('ps.statusDelivered')} />
         : <Badge variant="warning" label={t('ps.statusPending')} />,
@@ -119,7 +151,10 @@ export default function Push() {
             <VStack gap={4}>
               <Text weight="semibold" size="lg">{t('ps.targetTitle')}</Text>
               {!devices ? <Skeleton h={44} /> : (
-                <DevicePicker devices={devices} value={targets} onChange={setTargets} />
+                <VStack gap={2}>
+                  <DevicePicker devices={devices} value={targets} onChange={setTargets} />
+                  <Text type="supporting" color="secondary">{t('ps.targetHelp')}</Text>
+                </VStack>
               )}
 
               <Text weight="semibold" size="lg">{t('ps.typeTitle')}</Text>
@@ -152,7 +187,9 @@ export default function Push() {
           <VStack gap={4}>
             <VStack gap={1}>
               <Text weight="semibold" size="lg">{t('ps.historyTitle')}</Text>
-              <Text type="supporting" color="secondary">{t('ps.historyNote')}</Text>
+              <Text type="supporting" color="secondary">
+                {history ? t('ps.historyNote', { n: history.length }) : t('ps.historyLoading')}
+              </Text>
             </VStack>
             {!history ? (
               <VStack gap={3}>
@@ -161,7 +198,15 @@ export default function Push() {
             ) : history.length === 0 ? (
               <EmptyState title={t('ps.emptyTitle')} text={t('ps.emptyText')} />
             ) : (
-              <Table data={history} columns={columns} idKey="id" density="compact" hasHover />
+              <Table
+                data={pageRows}
+                columns={columns}
+                idKey="id"
+                density="compact"
+                hasHover
+                textOverflow="truncate"
+                plugins={{ pagination }}
+              />
             )}
           </VStack>
         </Card>

@@ -22,7 +22,6 @@ export default function DevicePicker({ devices = [], value = [], onChange }) {
     <MultiSelector
       label={t('ps.targetTitle')}
       isLabelHidden
-      description={t('ps.targetHelp')}
       options={options}
       value={selected}
       onChange={handleChange}
