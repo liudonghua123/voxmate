@@ -41,6 +41,7 @@ voxmate/
 │   └── internal/    # config, model, store, auth, protocol, hub,
 │                    # device (WS session), llm, mcpgw, ota, push, simulator, api
 ├── web/             # React console (Vite)
+├── firmware/        # ESP-IDF firmware (VoxMate OTA v2 + WS/MCP + self.* tools)
 ├── clients/python/  # dev device client (simulates an ESP32)
 ├── docs/            # architecture, protocol, esp32 client, simulator guide
 ├── Dockerfile

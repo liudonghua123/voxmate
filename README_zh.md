@@ -37,6 +37,7 @@ voxmate/
 │   └── internal/    # config/model/store/auth/protocol/hub/
 │                    # device（WS 会话）/llm/mcpgw/ota/push/simulator/api
 ├── web/             # React 控制台（Vite）
+├── firmware/        # ESP-IDF 固件（OTA v2 + WS/MCP + self.* 设备工具）
 ├── clients/python/  # 开发用设备客户端（模拟 ESP32）
 ├── docs/            # 架构、协议、ESP32 接入、固件仿真器指南
 ├── Dockerfile

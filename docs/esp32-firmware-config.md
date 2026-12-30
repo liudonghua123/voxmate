@@ -170,6 +170,25 @@ idf.py flash monitor
 轮询 activate 得 200 → 重新查 OTA → 连 `ws://<host>:8080/xiaozhi/v1/`。
 详见 `docs/esp32-client.md` 与 `docs/ota*`（上游）。
 
+### 仓库内原生固件实现（`firmware/`）
+
+`firmware/` 已按上述四层结构实现一套可直接对接 VoxMate 的 ESP-IDF 工程：
+
+| 配置层 | 文件 | 说明 |
+|---|---|---|
+| ① 编译期开关 | `firmware/Kconfig.projbuild`、`main/voxmate_config.h` | `CONFIG_OTA_URL` 默认 `http://localhost:8080/xiaozhi/ota/`，语言/板型/能力位/LED 与按键 GPIO |
+| ② SDK 默认值 | `sdkconfig.defaults`、`sdkconfig.defaults.{esp32s3,esp32c3}` | 参考上游，启用回滚、双 OTA 槽、mbedTLS 优化 |
+| ③ 板级硬件 | `boards/{voxmate-devkit,voxmate-mini}/config.{h,json}` | 16MB S3 / 4MB C3 两套板型，引脚与 `sdkconfig_append` 构建矩阵 |
+| ④ 运行时 | `main/ota_payload.{h,cc}`、`ota.cc`、`settings.cc`、`protocol.cc`、`mcp_tools.cc` | v2 全字段请求与身份头、NVS UUID、激活轮询、OTA 写槽、WS hello/features、8 个 `self.*` 工具 |
+
+分区表 `partitions/v2/{16m,8m,4m}.csv` 均带等大 `ota_0`/`ota_1`，16MB 槽为
+`4128768` 字节，和服务端 `inactiveAppPartitionSize()` 计算值一致；
+`tools/check_config.py` 校验分区重叠/对齐/越界与板级配置一致性。
+`tools/check_syntax.sh` 用 `clang++ -fsyntax-only` 加 `host_stubs/` 检查全部 C++ 源码；
+`tools/ota_contract_test.py` 编译可移植的 OTA 载荷代码并真实 POST 到 VoxMate 服务端，
+验证 v2 字段、能力位、激活与 MQTT 省略。**本环境未安装 ESP-IDF 工具链，
+因此未执行 `idf.py build` 烧录级编译**；需在 ESP-IDF 环境下完成最终固件构建验证。
+
 ## 8. 已落实的三项补强
 
 1. **精确固件匹配**（`server/internal/ota/ota.go`）：`otaRequest` 解析 v2 全字段并
@@ -213,4 +232,5 @@ warmup）、`internal/api/api_test.go`（预览接口的租户隔离）。
 - VoxMate：`server/internal/ota/ota.go`、`server/internal/protocol/protocol.go`、
   `server/internal/device/session.go`、`server/internal/mcpgw/mcpgw.go`、
   `server/internal/simulator/device.go`、`server/internal/config/config.go`、
-  `web/src/pages/Firmware.jsx`、`docs/{esp32-client,protocol,architecture,simulator}.md`
+  `web/src/pages/Firmware.jsx`、`firmware/{Kconfig.projbuild,main/*,boards/*,partitions/v2/*,tools/*}`、
+  `docs/{esp32-client,protocol,architecture,simulator}.md`
