@@ -1,0 +1,111 @@
+menu "VoxMate Assistant"
+
+config OTA_URL
+    string "Default OTA URL"
+    default "http://localhost:8080/xiaozhi/ota/"
+    help
+        VoxMate bootstrap endpoint. Point this at your server, e.g.
+        http://<your-host>:8080/xiaozhi/ota/ . The response deliberately omits
+        "mqtt" so the firmware selects the WebSocket transport.
+
+choice
+    prompt "Default Language"
+    default LANGUAGE_ZH_CN
+    help
+        Locale sent as Accept-Language and in the v2 OTA request body.
+
+    config LANGUAGE_ZH_CN
+        bool "Chinese (zh-CN)"
+    config LANGUAGE_EN_US
+        bool "English (en-US)"
+endchoice
+
+config LANGUAGE_CODE
+    string
+    default "zh-CN" if LANGUAGE_ZH_CN
+    default "en-US" if LANGUAGE_EN_US
+
+choice
+    prompt "Board Type"
+    default BOARD_VOXMATE_DEVKIT
+    help
+        Board identity reported in board.type / User-Agent and used by
+        VoxMate's firmware compatibility matcher.
+
+    config BOARD_VOXMATE_DEVKIT
+        bool "VoxMate DevKit (ESP32-S3, 16MB)"
+    config BOARD_VOXMATE_MINI
+        bool "VoxMate Mini (ESP32-C3, 4MB)"
+endchoice
+
+config BOARD_TYPE
+    string
+    default "voxmate-devkit" if BOARD_VOXMATE_DEVKIT
+    default "voxmate-mini" if BOARD_VOXMATE_MINI
+
+config BOARD_NAME
+    string
+    default "voxmate-devkit" if BOARD_VOXMATE_DEVKIT
+    default "voxmate-mini" if BOARD_VOXMATE_MINI
+
+config BOARD_MANUFACTURER
+    string "Board manufacturer"
+    default "voxmate"
+
+config WIFI_SSID
+    string "Wi-Fi SSID (optional, overrides saved NVS value)"
+    default ""
+
+config WIFI_PASSWORD
+    string "Wi-Fi password (optional)"
+    default ""
+
+config VOXMATE_ENABLE_MCP
+    bool "Expose device self.* MCP tools"
+    default y
+    help
+        Reports features.mcp and features.mcp_20260728 in OTA and hello,
+        and answers server/discover, tools/list and tools/call.
+
+config VOXMATE_USE_SERVER_AEC
+    bool "Report server-side AEC capability"
+    default n
+
+config VOXMATE_GLYPH_PUSH
+    bool "Report glyph-push display capability"
+    default n
+
+config VOXMATE_SERIAL_FROM_EFUSE
+    bool "Read textual serial number from eFuse USER_DATA (activation v2)"
+    default n
+    help
+        When a printable serial is provisioned, the firmware sends
+        Activation-Version: 2 and Serial-Number, and signs the activation
+        challenge with esp_hmac when SOC_HMAC_SUPPORTED.
+
+config VOXMATE_LED_GPIO
+    int "Status LED GPIO"
+    default 48 if BOARD_VOXMATE_DEVKIT
+    default 8 if BOARD_VOXMATE_MINI
+
+config VOXMATE_BUTTON_GPIO
+    int "Push-to-talk button GPIO (-1 disables)"
+    default 0 if BOARD_VOXMATE_DEVKIT
+    default -1
+
+config VOXMATE_OTA_RETRY_BASE_SEC
+    int "OTA retry backoff base (seconds)"
+    default 10
+    range 1 120
+
+config VOXMATE_ACTIVATE_INTERVAL_SEC
+    int "Activation polling interval (seconds)"
+    default 3
+    range 1 60
+
+config VOXMATE_HELLO_SAMPLE_RATE
+    int "Upstream Opus sample rate (Hz)"
+    default 16000
+    range 8000 48000
+
+endmenu

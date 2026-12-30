@@ -1,0 +1,5 @@
+## VoxMate firmware uses only ESP-IDF built-in components (esp_http_client,
+## esp_websocket_client, cJSON, nvs_flash, esp_ota_ops, esp_hw_support).
+## No external ESP-IDF registry dependencies are required.
+dependencies:
+  idf: ">=5.3"

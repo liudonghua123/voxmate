@@ -1,0 +1,15 @@
+{
+    "manufacturer": "voxmate",
+    "type": "voxmate-devkit",
+    "target": "esp32s3",
+    "builds": [
+        {
+            "name": "voxmate-devkit",
+            "sdkconfig_append": [
+                "CONFIG_BOARD_VOXMATE_DEVKIT=y",
+                "CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y",
+                "CONFIG_PARTITION_TABLE_CUSTOM_FILENAME=\"partitions/v2/16m.csv\""
+            ]
+        }
+    ]
+}
