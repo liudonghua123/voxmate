@@ -66,7 +66,7 @@ def check_partition_table(path, flash_mb):
 
 
 def check_kernel():
-    kconfig = (ROOT / "Kconfig.projbuild").read_text(encoding="utf-8")
+    kconfig = (ROOT / "main/Kconfig.projbuild").read_text(encoding="utf-8")
     m = re.search(r'config OTA_URL\s+string[^\n]*\n\s+default "([^"]+)"', kconfig)
     if not m:
         fail("Kconfig.projbuild: missing CONFIG_OTA_URL default")

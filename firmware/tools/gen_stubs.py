@@ -149,7 +149,7 @@ esp_err_t esp_event_handler_register(esp_event_base_t base, int32_t id,
 #include "esp_err.h"
 #include "esp_event.h"
 typedef struct {
-    const char *url;
+    const char *uri;
     int reconnect_timeout_ms;
     int network_timeout_ms;
     const char *headers;
@@ -165,7 +165,7 @@ typedef enum {
 typedef struct { int op_code; void *data_ptr; int data_len; } esp_websocket_event_data_t;
 #define WS_TRANSPORT_OPCODES_TEXT 1
 esp_websocket_client_handle_t esp_websocket_client_init(const esp_websocket_client_config_t *config);
-esp_err_t esp_websocket_client_register_events(esp_websocket_client_handle_t client,
+esp_err_t esp_websocket_register_events(esp_websocket_client_handle_t client,
                                                esp_websocket_event_id_t event,
                                                esp_event_handler_t handler, void *arg);
 esp_err_t esp_websocket_client_start(esp_websocket_client_handle_t client);

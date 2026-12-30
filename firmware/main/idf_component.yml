@@ -1,0 +1,7 @@
+## VoxMate firmware targets ESP-IDF release/v6.1, which ships cJSON and
+## esp_websocket_client through the ESP Component Registry rather than
+## as built-in components.
+dependencies:
+  idf: ">=6.0.1"
+  espressif/cjson: "^1.7"
+  espressif/esp_websocket_client: "^1.5"

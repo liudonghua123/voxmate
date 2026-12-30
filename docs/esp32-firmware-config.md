@@ -176,7 +176,7 @@ idf.py flash monitor
 
 | 配置层 | 文件 | 说明 |
 |---|---|---|
-| ① 编译期开关 | `firmware/Kconfig.projbuild`、`main/voxmate_config.h` | `CONFIG_OTA_URL` 默认 `http://localhost:8080/xiaozhi/ota/`，语言/板型/能力位/LED 与按键 GPIO |
+| ① 编译期开关 | `firmware/main/Kconfig.projbuild`、`main/voxmate_config.h` | `CONFIG_OTA_URL` 默认 `http://localhost:8080/xiaozhi/ota/`，语言/板型/能力位/LED 与按键 GPIO |
 | ② SDK 默认值 | `sdkconfig.defaults`、`sdkconfig.defaults.{esp32s3,esp32c3}` | 参考上游，启用回滚、双 OTA 槽、mbedTLS 优化 |
 | ③ 板级硬件 | `boards/{voxmate-devkit,voxmate-mini}/config.{h,json}` | 16MB S3 / 4MB C3 两套板型，引脚与 `sdkconfig_append` 构建矩阵 |
 | ④ 运行时 | `main/ota_payload.{h,cc}`、`ota.cc`、`settings.cc`、`protocol.cc`、`mcp_tools.cc` | v2 全字段请求与身份头、NVS UUID、激活轮询、OTA 写槽、WS hello/features、8 个 `self.*` 工具 |
@@ -186,8 +186,25 @@ idf.py flash monitor
 `tools/check_config.py` 校验分区重叠/对齐/越界与板级配置一致性。
 `tools/check_syntax.sh` 用 `clang++ -fsyntax-only` 加 `host_stubs/` 检查全部 C++ 源码；
 `tools/ota_contract_test.py` 编译可移植的 OTA 载荷代码并真实 POST 到 VoxMate 服务端，
-验证 v2 字段、能力位、激活与 MQTT 省略。**本环境未安装 ESP-IDF 工具链，
-因此未执行 `idf.py build` 烧录级编译**；需在 ESP-IDF 环境下完成最终固件构建验证。
+验证 v2 字段、能力位、激活与 MQTT 省略。
+
+**实机编译已通过**：本地安装 ESP-IDF `release/v6.1`（6.1.1）+ `xtensa-esp-elf`
+15.2.0 工具链，`main/idf_component.yml` 从组件注册表拉取 `espressif/cjson`
+1.7.19~2 与 `espressif/esp_websocket_client` 1.9.0（`dependencies.lock` 锁定），
+`idf.py set-target esp32s3 && idf.py build` 完成 **868/868** 目标：
+`bootloader.bin`（15,408 B）、`partition-table.bin`（3,072 B）、
+`ota_data_initial.bin`（8,192 B）、`voxmate.bin`（932,432 B，占 4,128,768 B
+OTA 槽的 22%，77% 空闲），并由 `check_sizes.py` 校验分区尺寸。
+过程中据真实 SDK 修正了：`Kconfig.projbuild` 与 `idf_component.yml` 须置于
+`main/`；`CONFIG_LIBC_NEWLIB_NANO_FORMAT` / `spi_flash` 依赖；WebSocket 1.9 的
+`cfg.uri` 与 `esp_websocket_register_events`；同步更新 `host_stubs` 保证
+`check_syntax.sh` 与真实 API 一致。
+
+**烧录条件**：当前主机无 COM 端口、未接 ESP32-S3 开发板，
+`idf.py flash` 返回 `No esp32s3 device found`，因此未实际烧录；
+接入开发板后执行 `idf.py -p COMx flash monitor` 即可，烧录参数见
+`build/flash_args`（`0x0 bootloader.bin`、`0x8000 partition-table.bin`、
+`0xd000 ota_data_initial.bin`、`0x20000 voxmate.bin`，16MB DIO/80MHz）。
 
 ## 8. 已落实的三项补强
 
@@ -232,5 +249,5 @@ warmup）、`internal/api/api_test.go`（预览接口的租户隔离）。
 - VoxMate：`server/internal/ota/ota.go`、`server/internal/protocol/protocol.go`、
   `server/internal/device/session.go`、`server/internal/mcpgw/mcpgw.go`、
   `server/internal/simulator/device.go`、`server/internal/config/config.go`、
-  `web/src/pages/Firmware.jsx`、`firmware/{Kconfig.projbuild,main/*,boards/*,partitions/v2/*,tools/*}`、
+  `web/src/pages/Firmware.jsx`、`firmware/{main/Kconfig.projbuild,main/*,boards/*,partitions/v2/*,tools/*}`、
   `docs/{esp32-client,protocol,architecture,simulator}.md`
