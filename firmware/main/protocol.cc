@@ -65,7 +65,7 @@ void Protocol::WsEventHandler(void* arg, esp_event_base_t base,
 bool Protocol::Connect(const std::string& url, const std::string& token) {
     if (url.empty()) return false;
     esp_websocket_client_config_t cfg = {};
-    cfg.url = url.c_str();
+    cfg.uri = url.c_str();
     cfg.reconnect_timeout_ms = 10000;
     cfg.network_timeout_ms = 15000;
     std::string headers = "Authorization: Bearer " + token + "\r\n"
@@ -75,7 +75,7 @@ bool Protocol::Connect(const std::string& url, const std::string& token) {
     cfg.headers = headers.c_str();
     client_ = esp_websocket_client_init(&cfg);
     if (!client_) return false;
-    esp_websocket_client_register_events(client_, WEBSOCKET_EVENT_ANY,
+    esp_websocket_register_events(client_, WEBSOCKET_EVENT_ANY,
                                          &Protocol::WsEventHandler, nullptr);
     esp_err_t err = esp_websocket_client_start(client_);
     if (err != ESP_OK) {

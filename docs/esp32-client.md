@@ -84,14 +84,25 @@ talks directly to this server:
   `tools/list` / `tools/call` for the 8 `self.*` device tools, server push
   (`notify` / `alert` / `system` / `custom`), subtitles and `abort`.
 
-Build with ESP-IDF >= 5.3 (tested against `release/v6.1`):
+Build with ESP-IDF `release/v6.1` (6.1.1). `main/idf_component.yml` pulls
+`espressif/cjson` and `espressif/esp_websocket_client` from the ESP Component
+Registry (v6.1 no longer bundles them); `dependencies.lock` pins resolved
+versions. Verified with `idf.py set-target esp32s3` + `idf.py build`:
+868/868 targets, `voxmate.bin` 932,432 bytes (77% of the 4,128,768-byte OTA slot free).
 
 ```bash
 cd firmware
 idf.py set-target esp32s3     # or esp32c3 for voxmate-mini / 4m.csv
 idf.py menuconfig             # VoxMate Assistant -> OTA URL, board, language
-idf.py build flash monitor
+idf.py build
+idf.py -p COMx flash monitor  # requires a connected ESP32-S3 board on COMx
 ```
+
+Flashing requires an ESP32-S3 (or ESP32-C3) board attached to a serial port;
+`idf.py flash` without hardware reports `No esp32s3 device found`. Before
+flashing, set `CONFIG_WIFI_SSID` / `CONFIG_WIFI_PASSWORD` in `menuconfig` or
+store `wifi_ssid` / `wifi_password` in NVS, and point `CONFIG_OTA_URL` at your
+VoxMate server (default `http://localhost:8080/xiaozhi/ota/`).
 
 Without an ESP-IDF toolchain, host-side checks still validate the C++ sources,
 configuration layers and the live OTA contract:

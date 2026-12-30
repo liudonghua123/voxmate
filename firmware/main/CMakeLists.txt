@@ -19,15 +19,18 @@ idf_component_register(
     REQUIRES
         esp_http_client
         esp_websocket_client
-        esp_ota_ops
+        app_update
         esp_partition
         esp_app_format
-        esp_chip_info
-        esp_mac
-        esp_flash
         esp_system
-        nvs_flash
-        json
-        driver
         esp_hw_support
+        spi_flash
+        esp_event
+        esp_netif
+        esp_wifi
+        nvs_flash
+        cjson
+        esp_driver_gpio
+        freertos
+        log
 )
